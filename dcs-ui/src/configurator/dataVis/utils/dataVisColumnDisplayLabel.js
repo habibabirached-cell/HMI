@@ -10,7 +10,7 @@ const DATAVIS_PARALLEL_AXIS_LABEL_LINES = {
   'BESS power Nameplate (MW)': ['BESS Power', '(MW)'],
   '7HA Unit #': ['Number of', '7HA Units'],
   'LM2500 Unit #': ['Number of', 'LM2500 Units'],
-  'Project LCOE ($/MWh)': ['LCOE', '($/MW)'],
+  'Project LCOE ($/MWh)': ['LCOE', '($/MWH)'],
   [DATAVIS_LOAD_COMPLIANCE_COL]: ['Data Center', 'Uptime'],
   [DATAVIS_CFE_COL]: ['Percent Carbon Free', 'Power'],
 };
