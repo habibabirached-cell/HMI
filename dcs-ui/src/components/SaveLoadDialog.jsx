@@ -53,6 +53,7 @@ function SaveLoadDialog({
   onSave,
   onLoad,
   onOpenConfigurator,
+  onOpenUsHeatmap,
   currentConfiguration,
   /** If set, called at save click (and for preview) so payload always matches latest canvas state. */
   getCurrentConfiguration,
@@ -73,6 +74,7 @@ function SaveLoadDialog({
   const [diskListNonce, setDiskListNonce] = useState(0);
   const [archivedSectionOpen, setArchivedSectionOpen] = useState(false);
   const [configuratorSectionOpen, setConfiguratorSectionOpen] = useState(false);
+  const [heatmapSectionOpen, setHeatmapSectionOpen] = useState(false);
   const [activeDesignsSectionOpen, setActiveDesignsSectionOpen] = useState(true);
   const [designsSectionOpen, setDesignsSectionOpen] = useState(false);
 
@@ -90,6 +92,7 @@ function SaveLoadDialog({
     if (mode === 'load') {
       setUseDatabaseList(false);
       setConfiguratorSectionOpen(false);
+      setHeatmapSectionOpen(false);
       setActiveDesignsSectionOpen(true);
       setDesignsSectionOpen(false);
     }
@@ -650,6 +653,31 @@ function SaveLoadDialog({
                         </div>
                         <p className="config-description">
                           Wall output only — run on Maingear; updates when Ideum presses Configure.
+                        </p>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+              {mode === 'load' && typeof onOpenUsHeatmap === 'function' && (
+                <div className="catalog-section">
+                  <CatalogSectionHeader
+                    title="Heatmap"
+                    expanded={heatmapSectionOpen}
+                    onToggle={() => setHeatmapSectionOpen((v) => !v)}
+                  />
+                  {heatmapSectionOpen && (
+                    <div className="config-list">
+                      <button
+                        type="button"
+                        className="config-item config-item--launcher"
+                        onClick={onOpenUsHeatmap}
+                      >
+                        <div className="config-item-header">
+                          <h3>United States heatmap</h3>
+                        </div>
+                        <p className="config-description">
+                          State map with the parallel-coordinate colors. Switch between sun and wind capacity factor.
                         </p>
                       </button>
                     </div>

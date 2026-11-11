@@ -1,0 +1,317 @@
+{
+  "source": {
+    "citation": "Lopez, Anthony, Pavlo Pinchuk, Michael Gleason, Wesley Cole, Trieu Mai, Travis Williams, Owen Roberts, Marie Rivers, Mike Bannister, Sophie-Min Thomson, Gabe Zuckerman, and Brian Sergi. 2024. Solar Photovoltaics and Land-Based Wind Technical Potential and Supply Curves for the Contiguous United States: 2023 Edition. Golden, CO: National Renewable Energy Laboratory. NREL/TP-6A20-87843.",
+    "url": "https://www.nrel.gov/docs/fy24osti/87843.pdf",
+    "tables": "Table 11 (land-based wind) and Table 12 (solar PV), Reference siting regime.",
+    "metric": "Capacity factor in percent. Computed here as annual generation (TWh) divided by capacity (MW) times 8,760 hours. The report gives capacity and generation, not the capacity factor itself. This is the resource on land NREL treats as developable, not a statewide average and not output from plants already built.",
+    "omitted": "Alaska and Hawaii are outside this contiguous-U.S. study. District of Columbia wind has no developable area in the Reference case. District of Columbia solar generation is published as 1 TWh, too round to turn into a capacity factor."
+  },
+  "states": [
+    {
+      "abbr": "AL",
+      "name": "Alabama",
+      "sun": 26.4,
+      "wind": 32.3
+    },
+    {
+      "abbr": "AK",
+      "name": "Alaska",
+      "sun": null,
+      "wind": null
+    },
+    {
+      "abbr": "AZ",
+      "name": "Arizona",
+      "sun": 33.9,
+      "wind": 26.3
+    },
+    {
+      "abbr": "AR",
+      "name": "Arkansas",
+      "sun": 25.9,
+      "wind": 37.4
+    },
+    {
+      "abbr": "CA",
+      "name": "California",
+      "sun": 32,
+      "wind": 24.6
+    },
+    {
+      "abbr": "CO",
+      "name": "Colorado",
+      "sun": 30.5,
+      "wind": 32.9
+    },
+    {
+      "abbr": "CT",
+      "name": "Connecticut",
+      "sun": 23.7,
+      "wind": 44
+    },
+    {
+      "abbr": "DE",
+      "name": "Delaware",
+      "sun": 25.5,
+      "wind": 44.7
+    },
+    {
+      "abbr": "DC",
+      "name": "District of Columbia",
+      "sun": null,
+      "wind": null
+    },
+    {
+      "abbr": "FL",
+      "name": "Florida",
+      "sun": 28.6,
+      "wind": 30.3
+    },
+    {
+      "abbr": "GA",
+      "name": "Georgia",
+      "sun": 27.2,
+      "wind": 33.4
+    },
+    {
+      "abbr": "HI",
+      "name": "Hawaii",
+      "sun": null,
+      "wind": null
+    },
+    {
+      "abbr": "ID",
+      "name": "Idaho",
+      "sun": 27,
+      "wind": 28.3
+    },
+    {
+      "abbr": "IL",
+      "name": "Illinois",
+      "sun": 25.4,
+      "wind": 44.6
+    },
+    {
+      "abbr": "IN",
+      "name": "Indiana",
+      "sun": 24.6,
+      "wind": 43.7
+    },
+    {
+      "abbr": "IA",
+      "name": "Iowa",
+      "sun": 25.2,
+      "wind": 49.6
+    },
+    {
+      "abbr": "KS",
+      "name": "Kansas",
+      "sun": 28.6,
+      "wind": 50.3
+    },
+    {
+      "abbr": "KY",
+      "name": "Kentucky",
+      "sun": 24.8,
+      "wind": 36.5
+    },
+    {
+      "abbr": "LA",
+      "name": "Louisiana",
+      "sun": 26.5,
+      "wind": 36.2
+    },
+    {
+      "abbr": "ME",
+      "name": "Maine",
+      "sun": 22.6,
+      "wind": 43.5
+    },
+    {
+      "abbr": "MD",
+      "name": "Maryland",
+      "sun": 24.9,
+      "wind": 42.1
+    },
+    {
+      "abbr": "MA",
+      "name": "Massachusetts",
+      "sun": 23.6,
+      "wind": 44.9
+    },
+    {
+      "abbr": "MI",
+      "name": "Michigan",
+      "sun": 23,
+      "wind": 46.2
+    },
+    {
+      "abbr": "MN",
+      "name": "Minnesota",
+      "sun": 23.8,
+      "wind": 48.3
+    },
+    {
+      "abbr": "MS",
+      "name": "Mississippi",
+      "sun": 26.5,
+      "wind": 35.4
+    },
+    {
+      "abbr": "MO",
+      "name": "Missouri",
+      "sun": 25.7,
+      "wind": 44.6
+    },
+    {
+      "abbr": "MT",
+      "name": "Montana",
+      "sun": 24.8,
+      "wind": 40.4
+    },
+    {
+      "abbr": "NE",
+      "name": "Nebraska",
+      "sun": 27.7,
+      "wind": 49.7
+    },
+    {
+      "abbr": "NV",
+      "name": "Nevada",
+      "sun": 31.6,
+      "wind": 25.3
+    },
+    {
+      "abbr": "NH",
+      "name": "New Hampshire",
+      "sun": 22.8,
+      "wind": 42.7
+    },
+    {
+      "abbr": "NJ",
+      "name": "New Jersey",
+      "sun": 24.4,
+      "wind": 41.3
+    },
+    {
+      "abbr": "NM",
+      "name": "New Mexico",
+      "sun": 33.6,
+      "wind": 35
+    },
+    {
+      "abbr": "NY",
+      "name": "New York",
+      "sun": 22.1,
+      "wind": 42.9
+    },
+    {
+      "abbr": "NC",
+      "name": "North Carolina",
+      "sun": 26.5,
+      "wind": 36.3
+    },
+    {
+      "abbr": "ND",
+      "name": "North Dakota",
+      "sun": 24.7,
+      "wind": 49.1
+    },
+    {
+      "abbr": "OH",
+      "name": "Ohio",
+      "sun": 23.3,
+      "wind": 41.2
+    },
+    {
+      "abbr": "OK",
+      "name": "Oklahoma",
+      "sun": 28.8,
+      "wind": 49.1
+    },
+    {
+      "abbr": "OR",
+      "name": "Oregon",
+      "sun": 27.1,
+      "wind": 28.2
+    },
+    {
+      "abbr": "PA",
+      "name": "Pennsylvania",
+      "sun": 22.4,
+      "wind": 42.4
+    },
+    {
+      "abbr": "RI",
+      "name": "Rhode Island",
+      "sun": 23.9,
+      "wind": 46.7
+    },
+    {
+      "abbr": "SC",
+      "name": "South Carolina",
+      "sun": 27,
+      "wind": 33.4
+    },
+    {
+      "abbr": "SD",
+      "name": "South Dakota",
+      "sun": 26.3,
+      "wind": 47.2
+    },
+    {
+      "abbr": "TN",
+      "name": "Tennessee",
+      "sun": 25.4,
+      "wind": 36.3
+    },
+    {
+      "abbr": "TX",
+      "name": "Texas",
+      "sun": 30.7,
+      "wind": 44.5
+    },
+    {
+      "abbr": "UT",
+      "name": "Utah",
+      "sun": 31,
+      "wind": 26.2
+    },
+    {
+      "abbr": "VT",
+      "name": "Vermont",
+      "sun": 21.8,
+      "wind": 41.4
+    },
+    {
+      "abbr": "VA",
+      "name": "Virginia",
+      "sun": 25.1,
+      "wind": 35.5
+    },
+    {
+      "abbr": "WA",
+      "name": "Washington",
+      "sun": 23.6,
+      "wind": 29.6
+    },
+    {
+      "abbr": "WV",
+      "name": "West Virginia",
+      "sun": 23,
+      "wind": 34.8
+    },
+    {
+      "abbr": "WI",
+      "name": "Wisconsin",
+      "sun": 23.9,
+      "wind": 44.8
+    },
+    {
+      "abbr": "WY",
+      "name": "Wyoming",
+      "sun": 28,
+      "wind": 40.3
+    }
+  ]
+}

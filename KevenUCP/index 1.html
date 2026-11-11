@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Datacenter secondary control - demo HMI</title>
+<!--
+  HMI mockup for the demo-datacenter project (WEAS 1.0.0 + ZAC 0.4.1 on UCP).
+  Every widget carries the IEC 61850 reference it maps to (LD AA61850MAIN, see 61850-data-list.md).
+  Toggle "61850 refs" in the header to show them. The plant behind this page is a rough JavaScript
+  stand-in so the screens move; the real values come from the 61850 server.
+-->
+<style>
+:root{
+  --bg:#14181A; --panel:#1B2124; --panel2:#222A2E; --line:#2E383D; --grid:#283135;
+  --ink:#E6ECEC; --ink2:#A9B4B6; --muted:#6E7A7D; --dead:#46525A;
+  --teal:#005E60; --lime:#C8FF08;
+  --zA:#1FA3A8; --zB:#9273EE;
+  --good:#3FA34D; --warn:#E0A030; --serious:#EC642B; --crit:#E5484D;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-size:13px}
+body{display:grid;grid-template-rows:52px 1fr 300px;height:100vh;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+select{background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:1px 4px}
+select option{background:var(--panel);color:var(--ink)}
+.mono{font-family:Consolas,"Cascadia Mono",monospace}
+
+/* header */
+header{display:flex;align-items:center;gap:18px;padding:0 16px;background:var(--teal);border-bottom:3px solid var(--lime)}
+header .brand{font-weight:700;letter-spacing:.12em;font-size:13px}
+header .title{font-weight:600;font-size:15px}
+header .title small{font-weight:400;opacity:.75;margin-left:8px}
+header .sp{flex:1}
+header .kv{display:flex;flex-direction:column;line-height:1.1}
+header .kv b{font-size:14px} header .kv span{font-size:10px;opacity:.8;text-transform:uppercase;letter-spacing:.06em}
+header label{display:flex;gap:6px;align-items:center;font-size:12px;cursor:pointer}
+.hchip{padding:3px 10px;border-radius:12px;font-weight:600;font-size:12px;background:#0003}
+.hchip.h1{background:#0004;color:#fff}
+.hchip.h2{background:var(--warn);color:#111}
+.hchip.h3{background:var(--serious);color:#111}
+header select{background:#0003;border:1px solid #fff4;border-radius:4px;padding:2px 4px}
+header select option{background:var(--panel)}
+
+/* main */
+main{display:grid;grid-template-columns:1fr 470px;min-height:0}
+#sldwrap{position:relative;min-height:0;padding:6px 6px 0 6px}
+#sld{width:100%;height:100%}
+#alarmbar{position:absolute;left:16px;bottom:6px;right:250px;display:none;align-items:center;gap:10px;
+  background:#3a1f14;border:1px solid var(--serious);border-radius:4px;padding:4px 10px;font-size:12px}
+#alarmbar.on{display:flex}
+#alarmbar .ic{color:var(--serious);font-weight:700}
+aside{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:9px 2px;color:var(--ink2);cursor:pointer;font-size:12px}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--lime)}
+.tabs button .cnt{background:var(--serious);color:#111;border-radius:8px;padding:0 5px;margin-left:4px;font-size:10px;font-weight:700}
+.pane{display:none;overflow:auto;padding:10px;flex:1}
+.pane.on{display:block}
+
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:6px;margin-bottom:10px}
+.card-h{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--line);font-weight:600}
+.card-h .sp{flex:1}
+.card-b{padding:8px 10px}
+.sw{width:10px;height:10px;border-radius:2px;display:inline-block}
+.sub{color:var(--ink2);font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin:8px 0 4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+.row{display:flex;align-items:center;gap:6px;min-height:24px}
+.row .lb{color:var(--ink2);flex:1}
+.row .v{font-variant-numeric:tabular-nums;font-weight:600}
+.row .u{color:var(--muted);font-size:11px;min-width:28px}
+.row input[type=number]{width:72px;background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:2px 4px;text-align:right}
+.row select{background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:2px 4px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0}
+.kpi{background:var(--bg);border-radius:4px;padding:5px 7px}
+.kpi span{display:block;color:var(--ink2);font-size:10px;text-transform:uppercase;letter-spacing:.05em}
+.kpi b{font-size:15px;font-variant-numeric:tabular-nums}
+.kpi b small{font-size:10px;color:var(--muted);font-weight:400}
+
+.btn{background:#2C373C;border:1px solid #3B484E;border-radius:4px;padding:4px 10px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--ink2)}
+.btn.pri{background:var(--teal);border-color:#0A7C7F}
+.btn.dng{border-color:var(--serious);color:#ffb08f}
+.btn.sm{padding:1px 7px;font-size:11px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+
+.led{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink2);margin-right:12px}
+.led::before{content:"";width:9px;height:9px;border-radius:50%;background:#3A4549;border:1px solid #556}
+.led.on{color:var(--ink)} .led.on::before{background:var(--good);border-color:var(--good)}
+.led.warn{color:var(--ink)} .led.warn::before{background:var(--warn);border-color:var(--warn)}
+.led.alarm{color:#ffc2a8} .led.alarm::before{background:var(--serious);border-color:var(--serious)}
+
+.stepper{display:flex;gap:3px;margin:4px 0 8px}
+.stepper div{flex:1;text-align:center;font-size:10px;padding:4px 2px;border-radius:3px;background:var(--bg);color:var(--muted);line-height:1.15}
+.stepper div.on{background:var(--teal);color:#fff;box-shadow:inset 0 -2px var(--lime)}
+
+.ref{display:none;font-family:Consolas,monospace;font-size:10px;color:#7FB7B8;background:#0F2A2B;border-radius:3px;padding:0 4px;margin-left:4px;white-space:nowrap}
+body.showrefs .ref{display:inline}
+
+table.t{width:100%;border-collapse:collapse;font-size:12px}
+table.t th{color:var(--ink2);font-weight:500;text-align:left;border-bottom:1px solid var(--line);padding:3px 4px;font-size:11px}
+table.t td{padding:3px 4px;border-bottom:1px solid #263034;font-variant-numeric:tabular-nums}
+table.t td.n{text-align:right}
+
+.scn{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #263034}
+.scn .no{width:22px;height:22px;border-radius:50%;background:var(--bg);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px}
+.scn .tx{flex:1} .scn .tx small{display:block;color:var(--muted)}
+.scn.run .no{background:var(--lime);color:#111}
+.scn.next{background:#C8FF0814;border-left:3px solid var(--lime);padding-left:5px}
+.scn.next .no{background:var(--lime);color:#111}
+.scn.blocked .tx{opacity:.45} .scn.blocked .btn{opacity:.35;pointer-events:none}
+.scn .why{font-size:11px;color:var(--muted);white-space:nowrap} .scn.next .why{color:var(--lime);font-weight:600}
+.scn .w{display:none;color:var(--ink2);font-size:11px;margin-top:2px} .scn.run .w,.scn.next .w,.scn:hover .w{display:block}
+.nxt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 0 8px} .nxt .lbl{font-size:11px;color:var(--muted)}
+.hide{display:none!important} .site{font-size:11px;padding:4px 6px;border-radius:3px;margin-bottom:6px;background:#3FA34D22}
+.site.diff{background:#E0A03022}
+
+.ev{display:grid;grid-template-columns:62px 16px 1fr;gap:6px;padding:3px 0;border-bottom:1px solid #263034;font-size:12px}
+.ev .tm{color:var(--muted);font-variant-numeric:tabular-nums}
+.ev .sv{width:10px;height:10px;border-radius:2px;margin-top:3px}
+.ev.cmd .sv{background:var(--ink2)} .ev.info .sv{background:#3A4549}
+.ev.warn .sv{background:var(--warn)} .ev.alarm .sv{background:var(--serious)}
+.ev.alarm.unack .tx{color:#ffc2a8;font-weight:600}
+
+.socbar{position:relative;height:18px;background:var(--bg);border-radius:3px;margin:6px 0 16px}
+.socbar .fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.socbar .thr{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink2)}
+.socbar .thr span{position:absolute;top:21px;left:-10px;font-size:9px;color:var(--muted)}
+
+/* trends */
+#trends{display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:minmax(0,1fr);min-height:0;overflow:hidden;gap:6px;padding:6px;border-top:1px solid var(--line);background:var(--bg)}
+.chart{background:var(--panel);border:1px solid var(--line);border-radius:6px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;position:relative}
+.chart-h{display:flex;align-items:center;gap:6px;padding:5px 8px 0}
+.chart-h select{background:none;border:0;font-weight:600;font-size:12px;padding:0;cursor:pointer;max-width:60%}
+.chart-h select option{background:var(--panel)}
+.chart-h .u{color:var(--muted);font-size:11px}
+.chart-h .lg{margin-left:auto;display:flex;gap:8px;font-size:11px;color:var(--ink2)}
+.chart-h .lg i{display:inline-block;width:12px;height:0;border-top:2px solid;vertical-align:middle;margin-right:3px}
+.chart-h .lg i.d{border-top-style:dashed}
+.chart .cur{padding:0 8px;font-size:11px;color:var(--ink2);font-variant-numeric:tabular-nums;height:15px}
+/* height 0 + flex-grow: the canvas takes the free space and never sizes itself from its pixel buffer (which grows by the DPI scale at every redraw) */
+.chart canvas{flex:1 1 0;width:100%;height:0;min-height:0;display:block}
+.tip{position:absolute;pointer-events:none;background:#0E1213;border:1px solid var(--line);border-radius:4px;padding:4px 7px;font-size:11px;display:none;z-index:5;white-space:nowrap}
+.tip .s{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+#trendbar{position:absolute;right:486px;bottom:306px;display:flex;gap:4px;z-index:3}
+#trendbar button{background:var(--panel2);border:1px solid var(--line);border-radius:3px;color:var(--ink2);cursor:pointer;font-size:11px;padding:1px 7px}
+#trendbar button.on{color:var(--ink);border-color:var(--lime)}
+
+/* SLD */
+.box{fill:var(--panel);stroke:var(--line)}
+.t-h{fill:var(--ink2);font-size:11px;font-weight:600;letter-spacing:.06em}
+.t-big{fill:var(--ink);font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.t-m{fill:var(--ink);font-size:13px;font-variant-numeric:tabular-nums}
+.t-s{fill:var(--ink2);font-size:10.5px;font-variant-numeric:tabular-nums}
+.t-n{fill:var(--ink2);font-size:11px;text-anchor:middle}
+.t-v{fill:var(--ink);font-size:12px;font-weight:600;text-anchor:middle;font-variant-numeric:tabular-nums}
+.t-x{fill:var(--muted);font-size:10px;text-anchor:middle;font-variant-numeric:tabular-nums}
+.t-chip{fill:#fff;font-size:10px;font-weight:700;letter-spacing:.05em}
+.t-sym{fill:var(--ink);font-size:12px;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.t-kpi{fill:var(--ink2);font-size:11.5px;text-anchor:end;font-variant-numeric:tabular-nums}
+.bus{stroke-width:7;stroke-linecap:round}
+.ln{stroke-width:2.5;fill:none}
+.flow{stroke-width:2.5;stroke-dasharray:3 11;stroke:#fff;opacity:.75;fill:none}
+.cb{stroke-width:2}
+.sym{fill:var(--panel);stroke-width:2}
+.ring{fill:none;stroke-width:3}
+.ringbg{fill:none;stroke:#2B3438;stroke-width:3}
+.hit{fill:transparent;cursor:pointer}
+.hit:hover{fill:#ffffff0d;stroke:#ffffff30}
+.modechip{fill:var(--dead)}
+@keyframes blink{50%{opacity:.25}}
+.blink{animation:blink 1s steps(1) infinite}
+
+/* modal */
+#modal{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;z-index:20}
+#modal.on{display:flex}
+#modal .dlg{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--teal);border-radius:6px;min-width:380px;max-width:560px;max-height:86vh;overflow:auto;box-shadow:0 10px 40px #000a}
+#modal .dlg-h{display:flex;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px}
+#modal .dlg-h .sp{flex:1}
+#modal .dlg-b{padding:12px 14px}
+#modal .x{background:none;border:0;color:var(--ink2);font-size:18px;cursor:pointer}
+.sbo{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px;margin:8px 0;font-family:Consolas,monospace;font-size:12px;color:#9fd}
+.mock{position:fixed;right:480px;top:58px;font-size:10px;color:var(--muted);letter-spacing:.08em;z-index:2;pointer-events:none}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">GE VERNOVA</div>
+  <div class="title">Datacenter campus · secondary control<small>UCP · ZAC 0.4.1 · WEAS 1.0.0 · demo HMI</small></div>
+  <div class="sp"></div>
+  <div class="kv"><b id="hTime" class="mono">00:00:00</b><span>Sim time <i class="ref">SIMGAPC1.Time</i></span></div>
+  <div class="kv"><b id="hScn">idle</b><span>Scenario <i class="ref">SIMGAPC1.ScnStep</i></span></div>
+  <div class="kv"><b id="hHb" class="mono">0</b><span>Heartbeat <i class="ref">GAPC13.Heartbeat</i></span></div>
+  <span id="hHealth" class="hchip h1">HEALTH OK</span>
+  <label title="AA61850MAIN/GAPC13.Enable"><input type="checkbox" id="hEnable" checked> Controller enabled</label>
+  <label>Speed <select id="hSpeed"><option value="1">x1</option><option value="2">x2</option><option value="5">x5</option><option value="0">pause</option></select></label>
+  <label><input type="checkbox" id="hRefs"> 61850 refs</label>
+</header>
+
+<main>
+  <div id="sldwrap">
+    <svg id="sld" viewBox="0 0 1260 585" preserveAspectRatio="xMidYMid meet"></svg>
+    <div id="alarmbar"><span class="ic">ALARM</span><span id="alarmtxt"></span><span style="flex:1"></span><button class="btn sm" id="ackbtn">Acknowledge all</button></div>
+  </div>
+  <aside>
+    <div class="tabs" id="tabs">
+      <button data-tab="zones" class="on">Zones</button>
+      <button data-tab="ctrl">P/f · Q/V</button>
+      <button data-tab="soc">SOC</button>
+      <button data-tab="fls">FLS</button>
+      <button data-tab="scn">Scenarios</button>
+      <button data-tab="ev">Events<span class="cnt" id="evcnt" style="display:none"></span></button>
+    </div>
+    <div class="pane on" id="p-zones"></div>
+    <div class="pane" id="p-ctrl"></div>
+    <div class="pane" id="p-soc"></div>
+    <div class="pane" id="p-fls"></div>
+    <div class="pane" id="p-scn"></div>
+    <div class="pane" id="p-ev"></div>
+  </aside>
+</main>
+
+<section id="trends"></section>
+<div id="trendbar"><button data-w="60">1 min</button><button data-w="300" class="on">5 min</button><button data-w="900">15 min</button></div>
+<div class="mock" id="hConn">OFFLINE · SIMULATED VALUES</div>
+<div id="modal"><div class="dlg"><div class="dlg-h"><span id="mT"></span><span class="sp"></span><button class="x" id="mX">×</button></div><div class="dlg-b" id="mB"></div></div></div>
+
+<script>
+"use strict";
+/* ============================================================ helpers */
+const $ = s => document.querySelector(s);
+const clamp = (x,a,b) => Math.max(a, Math.min(b, x));
+const fmt = (x,d=1) => (x==null || !isFinite(x)) ? '—' : x.toFixed(d);
+const LD = 'AA61850MAIN/';
+const ZL = 'AB';
+
+/* ============================================================ live mode: IEC 61850 through hmi/gateway.py
+   Served by the gateway (http), the page shows the server values and sends 61850 controls;
+   opened as a file, it runs its own offline simulation, as the mockup did. */
+const LIVE = location.protocol.startsWith('http');
+let LV = null, LVok = false, LVerr = '', LVms = 0, ws = null, cmdId = 0, LVprev = null, LVfirst = true;
+function ctl(r, val){
+  if (!ws || ws.readyState !== 1){ log('alarm', `${r}: gateway not connected, command not sent`); return; }
+  ws.send(JSON.stringify({op:'ctl', id:++cmdId, ref:r, val}));
+}
+function liveConnect(){
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.op === 'data'){
+      if (m.ok){
+        if (!LVok) log('info', 'Connected to the 61850 server', true);
+        LV = m.v; LVms = m.ms; liveApply(); sample();
+        if (LVfirst){ LVfirst = false; buildPanels(); }
+      } else if (LVok || LVerr !== m.err) log('alarm', `61850 server: ${m.err}`, true);
+      LVok = m.ok; LVerr = m.ok ? '' : m.err;
+    } else if (m.op === 'ack'){
+      if (!m.ok) log('alarm', `${m.ref} := ${m.val} refused: ${m.err}`);
+      else if (m.note) log('info', `${m.ref}: ${m.note}`);
+    }
+  };
+  ws.onclose = () => { if (LVok) log('alarm', 'Gateway connection lost', true); LVok = false; LVerr = 'gateway'; setTimeout(liveConnect, 2000); };
+}
+const FN = 60;   // nominal frequency of the site, Hz
+const wrap180 = a => ((a + 180) % 360 + 360) % 360 - 180;
+let randn = () => { let u=0,v=0; while(!u)u=Math.random(); v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
+
+/* ============================================================ settings (61850 APC / INC) */
+let SET;
+function defaultSettings(){
+  return {
+    ems:{enable:true},
+    apfc:{enable:true, HzTarget:60, FRCRatio:600, FastKp:0.3, FastKi:1.0, SlowKi:0.01, FRDroop:5, FRDeadband:0.036, PRamp:5},
+    rpvc:{enable:true, VTarget:230, Kp:0.2, Ki:0.5, SCRRatio:30, QRamp:5},
+    socm:{enable:true, TargetBase:0, LowLowThr:10, LowThr:20, HighThr:80, HighHighThr:90, LowLowP:100, LowP:40, HighP:40, HighHighP:100},
+    fls:{enable:true, Margin:20, UFPickup:59.0, UFValue:100, UFDelay:0.5, Lockout:5},
+    trans:{LoMDf:0.5, LoMDfDelay:0.3, LoMRocof:0.5, LoMRocofDelay:0.1, SyncSlip:0.05, SyncDf:0.1, SyncDV:2, SyncDAng:10, IslandPTol:5, IslandQTol:10, IslandMargin:50, Timeout:120},
+    sim:{LoadVar:true, Pulse:[false,false], PulsePct:20, PulsePeriod:10, MeasTau:0.15, CmdDelay:0.2, Turbo:1, LoadStep:[0,0]},
+  };
+}
+
+/* ============================================================ plant + controller state */
+let T, GT, BESS, IT, COOL, PCC, BUS, TIE, ZN, FLS, SCN, TEST, HB;
+const GT_RATING = 200, BESS_RATING = 200, BESS_MWH = 400, PCC_RATING = 250;
+
+function resetAll(keepCtrl){
+  const keep = SET;
+  SET = defaultSettings();
+  if (keepCtrl && keep){ ['apfc','rpvc','socm','fls','trans','ems'].forEach(k => SET[k] = keep[k]); }
+  T = 0; HB = 0;
+  GT = [...Array(10)].map((_,i) => ({kind:'gt', i, bus:(i/5)|0, name:`GT ${ZL[(i/5)|0]}${i%5+1}`, ln:`TURBINEDGEN${i+1}`,
+        state:4, cb:true, P:130, Q:0, bp:130, psp:130, pspF:130, qsp:0, timer:0, prevOn:true, prevP:130}));
+  BESS = [0,1].map(j => ({kind:'bess', i:j, bus:j, name:`BESS ${ZL[j]}`, ln:`ZBAT${j+1}`,
+        state:4, cb:true, P:0, Q:0, psp:0, pspF:0, qsp:0, soc:60, timer:0, prevOn:true, prevP:0, base:0, wrn:0}));
+  IT = [...Array(8)].map((_,k) => ({kind:'it', i:k, bus:(k/4)|0, name:`IT ${ZL[(k/4)|0]}${k%4+1}`, ln:`LOADGAPC${k+1}`,
+        cb:true, shed:false, prio:3, base:160, P:160, Q:32, v:0}));
+  COOL = [...Array(8)].map((_,k) => ({kind:'cool', i:k, bus:(k/4)|0, name:`CL ${ZL[(k/4)|0]}${k%4+1}`, ln:`COOLGAPC${k+1}`,
+        cb:true, shed:false, prio:1, base:40, P:40, Q:18, v:0}));
+  PCC = [0,1].map(p => ({kind:'pcc', i:p, name:`PCC ${ZL[p]}`, ln:`PCCGAPC${p+1}`, cb:true, gridLive:true, P:150, Q:0, Pm:150,
+        PtSet:150, Pt:150, QtSet:0, Qt:0, qmode:0, pf:0.95, qvVref:230, qvSlope:10, qvDb:1, qvMax:100, qtAct:0,
+        hzOff:0, hzOffSet:0, vOff:0, vOffSet:0, fg:60, vg:230, ang:0, Plost:0, dHz:0, dV:0, syncOk:false}));
+  BUS = [0,1].map(b => ({f:60, V:230, rocof:0, hist:[], live:true}));
+  TIE = {cb:false, ang:37, dHz:0, dV:0, syncOk:false, flow:0};
+  ZN = [0,1].map(z => ({mode:1, lomDet:false, alm:false, I:0, shift:0, qI:200, timer:0, tDf:0, tRoc:0, tUF:0, lockUntil:-1,
+        reserveUp:0, reserveDw:0, gen:0, load:0, n1:true, islOk:true, f:60, qTot:200}));
+  FLS = {triggered:false, actuation:false, adequacy:false, source:0, nShed:0, shed:0, remaining:0};
+  SCN = {sel:1, run:null, step:0, tStep:0};
+  TEST = {run:false, step:0, passed:0, failed:0, t:0};
+  samples.length = 0; marks.length = 0; lastSample = -1;
+}
+
+const online = u => u.state===4 && u.cb;
+const zoneOfBus = b => TIE.cb ? 0 : b;
+const zoneBuses = z => TIE.cb ? (z===0 ? [0,1] : []) : [z];
+const unitsIn = (arr, z) => arr.filter(u => zoneBuses(z).includes(u.bus));
+const zonePCCs = z => zoneBuses(z).map(b => PCC[b]);
+const gridPCC = z => zonePCCs(z).find(p => p.cb && p.gridLive);
+const closedPCC = z => zonePCCs(z).find(p => p.cb);
+const zoneLive = z => !!gridPCC(z) || unitsIn(GT,z).some(online) || unitsIn(BESS,z).some(online);
+const islanded = z => [3,4,5].includes(ZN[z].mode);
+function headroomUp(u){
+  if(!online(u)) return 0;
+  if(u.kind==='gt') return Math.max(0, GT_RATING - u.P);
+  return u.soc > 5 ? Math.max(0, BESS_RATING - u.P) : 0;
+}
+function headroomDw(u){
+  if(!online(u)) return 0;
+  if(u.kind==='gt') return Math.max(0, u.P - 20);
+  return u.soc < 95 ? Math.max(0, u.P + BESS_RATING) : 0;
+}
+const loadsIn = z => [...IT, ...COOL].filter(l => zoneBuses(z).includes(l.bus));
+
+/* ============================================================ event log */
+const events = [];
+const marks = [];
+let unack = 0;
+function log(sev, txt, mark){
+  events.unshift({t:T, sev, txt, ack: sev!=='alarm'});
+  if (sev==='alarm') unack++;
+  if (events.length > 400) events.pop();
+  if (mark) marks.push({t:T, txt});
+  evDirty = true;
+}
+let evDirty = true;
+
+/* ============================================================ commands */
+function unitCmd(u, what){
+  if (what==='start'){ if (u.state===0 || u.state===5){ u.state=1; u.timer = u.kind==='gt' ? 600 : 10; log('cmd', `${u.name} start`); } }
+  if (what==='stop'){ if (u.state!==0){ u.cb=false; u.state=0; u.P=0; log('cmd', `${u.name} stop`); } }
+  if (what==='close'){
+    if (u.state===2){ const live = zoneLive(zoneOfBus(u.bus)); u.state=3; u.timer = live ? 5 : 1; log('cmd', `${u.name} breaker close, synchronising`); }
+  }
+  if (what==='open'){ if (u.state===4){ u.cb=false; u.state=2; u.P=0; log('cmd', `${u.name} breaker open`, true); } }
+  if (what==='trip'){ if (u.state!==0 && u.state!==5){ u.cb=false; u.state=5; u.P=0; u.Q=0; log('alarm', `${u.name} tripped`, true); } }
+}
+function islandReq(z){
+  const m = ZN[z];
+  if (m.mode===1 && closedPCC(z)){ m.mode=2; m.timer=0; m.alm=false; log('cmd', `Zone ${ZL[z]}: planned islanding requested`, true); }
+  else log('warn', `Zone ${ZL[z]}: islanding request refused (mode ${m.mode})`);
+}
+function resyncReq(z){
+  const m = ZN[z];
+  const p = zonePCCs(z).find(p => p.gridLive && !p.cb);
+  if (m.mode===3 && p && !(TIE.cb && zonePCCs(0).some(q=>q.cb))){ m.mode=4; m.timer=0; m.alm=false; m.syncPcc=p.i; log('cmd', `Zone ${ZL[z]}: resynchronisation to utility ${ZL[p.i]} requested`, true); }
+  else log('warn', `Zone ${ZL[z]}: resync refused (${m.mode!==3 ? 'not islanded' : 'utility not live'})`);
+}
+function pccOpen(p){
+  if (!PCC[p].cb) return;
+  PCC[p].cb=false; const z = zoneOfBus(p);
+  if (ZN[z].mode===1 || ZN[z].mode===2){ ZN[z].mode=3; }
+  log('cmd', `PCC ${ZL[p]} opened by operator`, true);
+}
+function tieClose(){
+  if (TIE.cb) return;
+  if (ZN[0].mode===3 && ZN[1].mode===3 && !PCC[0].cb && !PCC[1].cb){ ZN[1].mode=5; ZN[1].timer=0; log('cmd', 'Bus tie: synchronising zone B onto zone A', true); }
+  else log('warn', 'Bus tie close refused: both zones must be islanded with both PCCs open');
+}
+function tieOpen(){
+  if (!TIE.cb) return;
+  TIE.cb=false; ZN[1].mode=3; ZN[1].I = ZN[0].I/2; ZN[0].I/=2; ZN[1].shift=ZN[0].shift/2; ZN[0].shift/=2; ZN[1].qI=ZN[0].qI/2; ZN[0].qI/=2;
+  ZN[1].f = ZN[0].f; TIE.ang = 160;
+  log('cmd', 'Bus tie opened', true);
+}
+function setLoM(p, lost){
+  const g = PCC[p];
+  if (lost && g.gridLive){ g.gridLive=false; g.Plost = g.P; log('cmd', `Simulator: loss of mains on utility ${ZL[p]}`, true); }
+  if (!lost && !g.gridLive){ g.gridLive=true; log('cmd', `Simulator: utility ${ZL[p]} restored`, true); }
+}
+function loadCB(l, close){ l.cb = close; if (close) l.shed = false; log('cmd', `${l.name} breaker ${close ? 'closed' : 'open'}`); }
+function testRun(){ applyPreset(0); TEST.run = true; TEST.t = 0; TEST.step = 0; TEST.passed = 0; log('info','Validation run started', true); }
+function flsReset(){ Object.assign(FLS, {triggered:false, actuation:false, adequacy:false, source:0, nShed:0, shed:0, remaining:0}); log('cmd','FLS result latches reset'); }
+
+/* ============================================================ presets */
+function applyPreset(n){
+  resetAll(true);
+  const isl = z => { PCC[z].cb=false; PCC[z].Pt=0; ZN[z].mode=3; ZN[z].shift = 150; ZN[z].f=FN; };
+  if (n===1) isl(0);
+  if (n===2){ isl(0); isl(1); }
+  if (n===3){ isl(0); isl(1); TIE.cb=true; ZN[1].mode=6; ZN[0].shift=300; ZN[1].shift=0; ZN[0].qI=400; ZN[1].qI=0; }
+  if (n===4) BESS[0].soc = 15;
+  if (n===5){ PCC[1].gridLive=false; isl(1); ZN[1].lomDet=true; }
+  [...GT, ...BESS].forEach(u => { u.P = u.kind==='gt' ? u.bp + ZN[zoneOfBus(u.bus)].shift / (TIE.cb ? 10 : 5) : 0; u.prevP = u.P; u.pspF = u.P; });
+  PCC.forEach(p => { if(!p.cb){ p.P=0; p.Pm=0; } });
+  log('cmd', n ? `Preset ${n} applied` : 'Reset to default state', true);
+  if (panelsBuilt) buildPanels();
+}
+
+/* ============================================================ scenarios */
+const SCENARIOS = [
+  {n:1, t:'Planned islanding of zone A', d:'PCC flows ramp to zero, PCC opens with no bump', w:'PCC A import ramps to 0 at 5 MW/s, the turbines take it over while the BESS stays near its basepoint, then the PCC opens. Zone A stays islanded: use 3 to return.', steps:[
+    {act:()=>islandReq(0)} ]},
+  {n:2, t:'Loss of mains on utility B', d:'Island detected from ROCOF, BESS then turbines pick up', w:'Upstream switch opens: ROCOF or frequency detection opens PCC B in about 0.3 s. The BESS takes the lost import at once, the turbines take over at their ramp. Return: Restore utility B, then Resynchronise zone B.', steps:[
+    {act:()=>setLoM(1,true)} ]},
+  {n:3, t:'Resynchronisation of zone A', d:'Slip above the utility, closes inside the window', w:'Mode Resync, the synchroscope sweeps, PCC A closes inside the window; the import ramps back to its target at 5 MW/s, carried by the turbines.', steps:[
+    {act:()=>{ if (ZN[0].mode===1) islandReq(0); }},
+    {when:()=>ZN[0].mode===3, after:5, act:()=>resyncReq(0)} ]},
+  {n:4, t:'Double turbine trip in island A', d:'Deficit above the reserve, FLS sheds by priority', w:'Zone A islands, then GT A1 and A2 trip (about 320 MW). FLS sheds cooling first, no IT hall; the frequency stays above 59 Hz and returns to 60 Hz. Reset the FLS latches afterwards.', steps:[
+    {act:()=>{ if (ZN[0].mode===1) islandReq(0); }},
+    {when:()=>ZN[0].mode===3, after:15, act:()=>{ unitCmd(GT[0],'trip'); unitCmd(GT[1],'trip'); }} ]},
+  {n:5, t:'Both zones islanded, tie closed', d:'B synchronised onto A, one 2000 MW island', w:'Both zones island, zone B follows A 0.04 Hz above, the tie closes: one 2000 MW island. Return: Resynchronise zone A, Island zone B, Resynchronise zone B.', steps:[
+    {act:()=>{ if (ZN[0].mode===1) islandReq(0); if (ZN[1].mode===1) islandReq(1); }},
+    {when:()=>ZN[0].mode===3 && ZN[1].mode===3, after:5, act:()=>tieClose()} ]},
+  {n:6, t:'Less import, reactive support at PCC A', d:'150 to 50 MW, 0 to -60 Mvar', w:'PCC A 150 to 50 MW and 0 to -60 Mvar at the ramp rate: the BESS fills the gap at once, the turbines ramp and the BESS returns to its basepoint.', steps:[
+    {act:()=>{ PCC[0].PtSet=50; PCC[0].qmode=0; PCC[0].QtSet=-60; log('cmd','PCC A: PTarget 50 MW, QTarget -60 Mvar', true); }} ]},
+  {n:7, t:'Under- then over-frequency on utility A', d:'Site frequency response at the PCC', w:'Grid-connected frequency response: utility A at 59.8 Hz for 60 s, then 60.2 Hz for 60 s. PCC A import falls by about 14 MW, then rises (5 % droop on 250 MW, 36 mHz deadband). No load shedding: FLS acts in island only.', steps:[
+    {act:()=>{ PCC[0].hzOffSet=-0.2; log('cmd','Utility A frequency offset -0.2 Hz', true); }},
+    {after:40, act:()=>{ PCC[0].hzOffSet=0.2; log('cmd','Utility A frequency offset +0.2 Hz', true); }},
+    {after:40, act:()=>{ PCC[0].hzOffSet=0; log('cmd','Utility A frequency offset 0', true); }} ]},
+  {n:8, t:'BESS A SOC low, turbo 20', d:'SOC management charges, turbines take over', w:'SOC forced to 15 %: SOC management moves the BESS basepoint to charging, the turbines ramp up and the BESS charges; SOC rises (turbo 20 on the SOC only).', steps:[
+    {act:()=>{ SET.sim.Turbo=20; BESS[0].soc=15; log('cmd','Turbo 20, BESS A SOC forced to 15 %', true); }} ]},
+  {n:9, t:'AI training pulses on zone A', d:'±20 % every 10 s, BESS absorbs, PCC flat', w:'The IT halls of A pulse ±15 % every 10 s. The BESS follows the pulses, the turbines stay nearly flat, the PCC moves much less than the load.', steps:[
+    {act:()=>{ SET.sim.Pulse[0]=true; log('cmd','AI pulses on zone A', true); }},
+    {after:90, act:()=>{ SET.sim.Pulse[0]=false; log('cmd','AI pulses off', true); }} ]},
+  {n:10, t:'Power factor 0.95 at PCC A', d:'Reactive import follows 0.33 x P', w:'Reactive import target = 0.33 x P: watch the power factor of PCC A settle at 0.950.', steps:[
+    {act:()=>{ PCC[0].qmode=1; PCC[0].pf=0.95; log('cmd','PCC A: QMode PF, PFTarget 0.95', true); }} ]},
+  {n:11, t:'Q(V) at PCC A, utility A dips 6 kV', d:'Site exports Q and holds the busbar up', w:'Utility A dips 6 kV: Q(V) voltage support makes the site export about 50 Mvar and hold the busbar voltage up.', steps:[
+    {act:()=>{ PCC[0].qmode=2; log('cmd','PCC A: QMode Q(V)', true); }},
+    {after:10, act:()=>{ PCC[0].vOffSet=-6; log('cmd','Utility A voltage offset -6 kV', true); }},
+    {after:60, act:()=>{ PCC[0].vOffSet=0; log('cmd','Utility A voltage offset 0', true); }} ]},
+  {n:12, t:'Planned islanding and return, zone A', d:'Adequacy check, flows to zero, 60 s islanded, resync, import back', w:'Planned islanding of zone A, then the return: unloading at 5 MW/s carried by the turbines, opening, 60 s islanded, resync and the import ramping back, about 3 minutes.', steps:[
+    {act:()=>{ if (ZN[0].mode===1) islandReq(0); }},
+    {when:()=>ZN[0].mode===3, after:60, act:()=>resyncReq(0)} ]},
+];
+function runScenario(n){
+  SCN.run = SCENARIOS.find(s => s.n===n); SCN.step = 0; SCN.tStep = 0;
+  log('info', `Scenario ${n} started: ${SCN.run.t}`, true);
+}
+function scenarioTick(dt){
+  if (!SCN.run) return;
+  SCN.tStep += dt;
+  const s = SCN.run.steps[SCN.step];
+  if (!s){ log('info', `Scenario ${SCN.run.n} finished`); SCN.run=null; SCN.step=0; return; }
+  if (SCN.tStep >= (s.after||0) && (!s.when || s.when())){ s.act(); SCN.step++; SCN.tStep=0; }
+}
+
+/* ============================================================ simulation step */
+function step(dt){
+  T += dt;
+  const turbo = SET.sim.Turbo;
+  scenarioTick(dt);
+  if (TEST.run){ TEST.t += dt; const k = Math.floor(TEST.t/65); if (k > TEST.step){ TEST.step=k; TEST.passed++; } if (TEST.step>=23){ TEST.run=false; log('info',`Validation run finished: ${TEST.passed} passed, ${TEST.failed} failed`); } }
+
+  // grid offsets, ramped
+  PCC.forEach(p => {
+    p.hzOff += clamp(p.hzOffSet - p.hzOff, -0.05*dt, 0.05*dt);
+    p.vOff += clamp(p.vOffSet - p.vOff, -1*dt, 1*dt);
+    p.noise = (p.noise||0)*0.995 + 0.0006*randn();
+    p.fg = FN + p.hzOff + p.noise; p.vg = 230 + p.vOff;
+  });
+
+  // loads
+  const per = SET.sim.PulsePeriod;
+  [...IT, ...COOL].forEach(l => {
+    const tv = 300;
+    if (SET.sim.LoadVar) l.v += -l.v/tv*dt*turbo + 0.012*Math.sqrt(dt*turbo)*randn(); else l.v *= 0.99;
+    l.v = clamp(l.v, -0.25, 0.25);
+    let tgt = l.base * (1 + (l.kind==='it' ? l.v : l.v*0.3));
+    if (l.kind==='it'){
+      if (SET.sim.Pulse[l.bus]){
+        const ph = (T % per), half = per/2, e = 0.5;
+        let sq = ph < e ? -1 + 2*ph/e : ph < half ? 1 : ph < half+e ? 1 - 2*(ph-half)/e : -1;
+        tgt *= 1 + SET.sim.PulsePct/100*sq;
+      }
+      const n = IT.filter(x => x.bus===l.bus && x.cb && !x.shed).length || 1;
+      tgt += SET.sim.LoadStep[l.bus]/n;
+    }
+    const energ = l.cb && !l.shed && BUS[l.bus].live;
+    l.P = energ ? l.P + (tgt - l.P)*Math.min(1, dt/0.2) : 0;
+    l.Q = l.P * (l.kind==='it' ? 0.2 : 0.45);
+  });
+
+  // unit state machines
+  [...GT, ...BESS].forEach(u => {
+    if (u.state===1){ u.timer -= dt*turbo; if (u.timer<=0){ u.state=2; log('info', `${u.name} ready to synchronise`); } }
+    else if (u.state===3){ u.timer -= dt; if (u.timer<=0){ u.state=4; u.cb=true; u.P=0; log('info', `${u.name} on line`, true); } }
+  });
+
+  // zones
+  const zones = TIE.cb ? [0] : [0,1];
+
+  // FLS contingency detection (before physics)
+  zones.forEach(z => {
+    const m = ZN[z];
+    let lost = 0, src = 0;
+    if (islanded(z) || m.lomJust){
+      unitsIn(GT,z).forEach(u => { if (u.prevOn && !online(u)){ lost += u.prevP; src = src || 1; } });
+      unitsIn(BESS,z).forEach(u => { if (u.prevOn && !online(u)){ lost += Math.max(0,u.prevP); src = src || 2; } });
+      if (m.lomJust){ lost += Math.max(0, m.lomJust); src = src || 3; }
+    }
+    m.lomJust = 0;
+    if (lost > 0 && SET.fls.enable && SET.ems.enable && T >= m.lockUntil){
+      const reserve = [...unitsIn(GT,z), ...unitsIn(BESS,z)].reduce((a,u) => a + headroomUp(u), 0);
+      const req = lost + SET.fls.Margin - reserve;
+      FLS.triggered = true; FLS.source = src;
+      log('alarm', `FLS zone ${ZL[z]}: ${['','turbine trip','BESS trip','loss of PCC import'][src]}, lost ${fmt(lost,0)} MW, reserve ${fmt(reserve,0)} MW, required shed ${fmt(Math.max(0,req),0)} MW`, true);
+      if (req > 0) shedLoads(z, req); else { FLS.adequacy = true; FLS.remaining = 0; }
+    }
+    // under-frequency backup
+    if (islanded(z) && SET.fls.enable && BUS[zoneBuses(z)[0]].live && m.f < SET.fls.UFPickup){
+      m.tUF += dt;
+      if (m.tUF >= SET.fls.UFDelay && T >= m.lockUntil){ FLS.triggered=true; FLS.source=4; log('alarm', `FLS zone ${ZL[z]}: under-frequency backup ${fmt(m.f,2)} Hz`, true); shedLoads(z, SET.fls.UFValue); m.tUF=0; }
+    } else m.tUF = 0;
+  });
+
+  // controller
+  zones.forEach(z => controller(z, dt));
+  if (TIE.cb) ZN[1].mode = 6;
+
+  // physics
+  zones.forEach(z => physics(z, dt));
+
+  // bookkeeping
+  [...GT, ...BESS].forEach(u => { u.prevOn = online(u); u.prevP = u.P; });
+  BUS.forEach(b => { b.hist.push(b.f); if (b.hist.length > Math.round(0.5/dt)) b.hist.shift(); b.rocof = b.live && b.hist.length>1 ? (b.f - b.hist[0]) / (0.5) : 0; });
+  if (Math.floor(T) !== Math.floor(T - dt)) HB++;
+  if (T - lastSample >= 0.5){ sample(); lastSample = T; }
+}
+
+function shedLoads(z, req){
+  const cands = loadsIn(z).filter(l => l.cb && !l.shed && l.prio > 0)
+    .sort((a,b) => a.prio - b.prio || b.P - a.P);
+  let shed = 0, n = 0;
+  for (const l of cands){ if (shed >= req) break; l.shed = true; shed += l.P; n++; log('alarm', `FLS shed ${l.name} (${fmt(l.P,0)} MW, priority ${l.prio})`); }
+  FLS.actuation = n > 0; FLS.nShed += n; FLS.shed += shed; FLS.remaining = Math.max(0, req - shed); FLS.adequacy = shed >= req;
+  ZN[z].lockUntil = T + SET.fls.Lockout;
+}
+
+function controller(z, dt){
+  const m = ZN[z], S = SET.trans, A = SET.apfc, R = SET.rpvc;
+  const buses = zoneBuses(z), b0 = buses[0];
+  const gp = gridPCC(z), cp = closedPCC(z);
+  const f = m.f;
+  m.timer += dt;
+
+  // ---- modes and transitions
+  if (m.mode===1 || m.mode===2){
+    if (!cp){ m.mode = 3; }
+    else if (!cp.gridLive){
+      // loss of mains detection
+      const df = Math.abs(f - FN), roc = Math.abs(BUS[b0].rocof);
+      m.tDf = df > S.LoMDf ? m.tDf + dt : 0;
+      m.tRoc = roc > S.LoMRocof ? m.tRoc + dt : 0;
+      if (m.tDf >= S.LoMDfDelay || m.tRoc >= S.LoMRocofDelay){
+        cp.cb = false; m.mode = 3; m.lomDet = true; m.lomJust = cp.Plost;
+        log('alarm', `Zone ${ZL[z]}: loss of mains detected (${m.tRoc >= S.LoMRocofDelay ? 'ROCOF '+fmt(BUS[b0].rocof,2)+' Hz/s' : 'df '+fmt(f-FN,2)+' Hz'}), PCC ${ZL[cp.i]} opened`, true);
+        m.tDf = m.tRoc = 0;
+      }
+    }
+  }
+  if (m.mode===2 && cp){
+    if (Math.abs(cp.P) < S.IslandPTol && Math.abs(cp.Q) < S.IslandQTol && Math.abs(cp.Pt) < 0.5){
+      cp.cb = false; m.mode = 3; log('info', `Zone ${ZL[z]}: PCC ${ZL[cp.i]} opened at ${fmt(cp.P,1)} MW, zone islanded`, true);
+    } else if (m.timer > S.Timeout){ m.mode = 1; m.alm = true; log('alarm', `Zone ${ZL[z]}: planned islanding timed out`); }
+  }
+  // sync-check values
+  PCC.forEach(p => {
+    if (!buses.includes(p.i)) return;
+    if (!p.cb && p.gridLive && BUS[p.i].live){ p.dHz = BUS[p.i].f - p.fg; p.dV = BUS[p.i].V - p.vg; }
+    else { p.dHz = 0; p.dV = 0; if (p.cb) p.ang = 150; }
+    p.syncOk = !p.cb && p.gridLive && Math.abs(p.dHz) < S.SyncDf && Math.abs(p.dV) < S.SyncDV && Math.abs(p.ang) < S.SyncDAng;
+  });
+  if (m.mode===4){
+    const p = PCC[m.syncPcc];
+    if (!p.gridLive){ m.mode = 3; m.alm = true; log('alarm', `Zone ${ZL[z]}: resync aborted, utility lost`); }
+    else if (p.syncOk && p.dHz > 0){ log('info', `Zone ${ZL[z]}: PCC ${ZL[p.i]} closed in window (df ${fmt(p.dHz,3)} Hz, angle ${fmt(p.ang,1)}°)`, true); p.cb = true; p.Pt = p.P = p.Pm = 0; m.mode = 1; m.lomDet = false; }
+    else if (m.timer > S.Timeout){ m.mode = 3; m.alm = true; log('alarm', `Zone ${ZL[z]}: resynchronisation timed out`); }
+  }
+  if (z===1 && m.mode===5){
+    TIE.dHz = BUS[0].f - BUS[1].f; TIE.dV = BUS[0].V - BUS[1].V;
+    TIE.syncOk = Math.abs(TIE.dHz) < S.SyncDf && Math.abs(TIE.dV) < S.SyncDV && Math.abs(TIE.ang) < S.SyncDAng;
+    if (TIE.syncOk && TIE.dHz < 0){
+      TIE.cb = true; ZN[0].I += m.I; ZN[0].shift += m.shift; ZN[0].qI += m.qI; m.I = m.shift = m.qI = 0; m.mode = 6;
+      log('info', `Bus tie closed in window (df ${fmt(TIE.dHz,3)} Hz, angle ${fmt(TIE.ang,1)}°), one island`, true);
+      return;
+    } else if (m.timer > S.Timeout){ m.mode = 3; m.alm = true; log('alarm', 'Bus tie synchronisation timed out'); }
+  }
+
+  // ---- zone measurements
+  const gts = unitsIn(GT,z).filter(online), bes = unitsIn(BESS,z).filter(online);
+  m.gen = [...unitsIn(GT,z), ...unitsIn(BESS,z)].reduce((a,u) => a + (online(u) ? u.P : 0), 0);
+  m.load = loadsIn(z).reduce((a,l) => a + l.P, 0);
+  m.reserveUp = [...gts, ...bes].reduce((a,u) => a + headroomUp(u), 0);
+  m.reserveDw = [...gts, ...bes].reduce((a,u) => a + headroomDw(u), 0);
+  m.n1 = m.reserveUp >= Math.max(0, ...[...gts, ...bes].map(u => u.P));
+
+  // ---- SOC management
+  unitsIn(BESS,z).forEach(u => {
+    const C = SET.socm;
+    let base = C.TargetBase, w = 0;
+    if (C.enable){
+      if (u.soc < C.LowLowThr){ base = -C.LowLowP; w = 2; }
+      else if (u.soc < C.LowThr){ base = -C.LowP; w = 1; }
+      else if (u.soc > C.HighHighThr){ base = C.HighHighP; w = 4; }
+      else if (u.soc > C.HighThr){ base = C.HighP; w = 3; }
+    }
+    if (w !== u.wrn && w) log('warn', `${u.name} SOC ${fmt(u.soc,1)} %: ${['','low','low-low','high','high-high'][w]}, basepoint ${fmt(base,0)} MW`, true);
+    u.wrn = w; u.base = base;
+  });
+
+  // ---- APFC: fast loop on the BESS, slow loop on the turbines
+  const on = SET.ems.enable && A.enable && m.mode>=1 && m.mode<=5;
+  m.corr = on;
+  if (gp){
+    const tgt = m.mode===2 ? 0 : gp.PtSet;
+    gp.Pt += clamp(tgt - gp.Pt, -A.PRamp*dt, A.PRamp*dt);
+  }
+  if (on){
+    let e;
+    if (gp){
+      gp.Pm += (gp.P - gp.Pm) * Math.min(1, dt / Math.max(SET.sim.MeasTau, dt));
+      let dv = f - FN, fr = 0;
+      if (Math.abs(dv) > A.FRDeadband) fr = -(dv - Math.sign(dv)*A.FRDeadband) / (A.FRDroop/100*FN) * PCC_RATING;
+      e = (gp.Pm - gp.Pt) + fr;
+      m.fT = null;
+    } else {
+      let fT = A.HzTarget;
+      if (m.mode===4) fT = PCC[m.syncPcc].fg + S.SyncSlip;
+      if (z===1 && m.mode===5) fT = BUS[0].f + S.SyncSlip;   // B slips just above A
+      m.fT = fT;
+      e = A.FRCRatio * (fT - f);
+    }
+    const nB = bes.length;
+    if (nB){
+      m.I = clamp(m.I + A.FastKi * e * dt, -400, 400);
+      const out = A.FastKp * e + m.I;
+      bes.forEach(u => u.psp = clamp(u.base + out/nB, -BESS_RATING, BESS_RATING));
+    }
+    // slow loop: offload the BESS deviation from its basepoint onto the turbines
+    const dev = nB ? bes.reduce((a,u) => a + (u.P - u.base), 0) : e * 0.02;
+    const nG = gts.length;
+    if (nG){
+      const sumBp = gts.reduce((a,u) => a + u.bp, 0);
+      m.shift = clamp(m.shift + A.SlowKi * dev * dt * (nB ? 1 : 50), 20*nG - sumBp, GT_RATING*nG - sumBp);
+      gts.forEach(u => u.psp = clamp(u.bp + m.shift/nG, 20, GT_RATING));
+    }
+  }
+
+  // ---- RPVC
+  zonePCCs(z).forEach(p => {
+    if (p.qmode===0) p.qtAct = p.QtSet;
+    else if (p.qmode===1){ const pf = clamp(Math.abs(p.pf), 0.5, 1); p.qtAct = clamp(Math.abs(p.P) * Math.tan(Math.acos(pf)) * Math.sign(p.pf||1), -p.qvMax, p.qvMax); }
+    else { const dv = BUS[p.i].V - p.qvVref; p.qtAct = Math.abs(dv) > p.qvDb ? clamp(p.qvSlope * (dv - Math.sign(dv)*p.qvDb), -p.qvMax, p.qvMax) : 0; }
+    const qt = m.mode===2 ? 0 : p.qtAct;
+    p.Qt += clamp(qt - p.Qt, -R.QRamp*dt*4, R.QRamp*dt*4);
+  });
+  if (SET.ems.enable && R.enable){
+    let e;
+    if (gp) e = gp.Q - gp.Qt;
+    else { const vT = m.mode===4 ? PCC[m.syncPcc].vg : (z===1 && m.mode===5) ? BUS[0].V : R.VTarget; e = R.SCRRatio * (vT - BUS[b0].V) * 0.1; }
+    m.qI = clamp(m.qI + R.Ki * e * dt, -600, 600);
+    m.qTot = R.Kp * e + m.qI;
+    const units = [...gts.map(u => [u,120]), ...bes.map(u => [u,150])];
+    const cap = units.reduce((a,x) => a + x[1], 0) || 1;
+    units.forEach(([u,c]) => u.qsp = m.qTot * c / cap);
+  }
+}
+
+function physics(z, dt){
+  const m = ZN[z], buses = zoneBuses(z);
+  const gp = gridPCC(z);
+  const units = [...unitsIn(GT,z), ...unitsIn(BESS,z)];
+  const live = zoneLive(z);
+  buses.forEach(b => BUS[b].live = live);
+  if (!live){ m.f = 0; buses.forEach(b => { BUS[b].f = 0; BUS[b].V = 0; }); zonePCCs(z).forEach(p => { p.P = p.Q = 0; }); m.mode = 0; return; }
+  if (m.mode===0) m.mode = gp ? 1 : 3;
+  const f = m.f;
+  const V = BUS[buses[0]].V;
+
+  // units: droop + first-order response
+  units.forEach(u => {
+    if (!online(u)){ u.P = 0; u.Q = 0; return; }
+    u.pspF += (u.psp - u.pspF) * Math.min(1, dt / Math.max(SET.sim.CmdDelay, dt));
+    const R = u.kind==='gt' ? 0.05 : 0.02, rat = u.kind==='gt' ? GT_RATING : BESS_RATING;
+    let tgt = u.pspF - (f - FN) / (R*FN) * rat;
+    if (u.kind==='gt') tgt = clamp(tgt, 0, GT_RATING);
+    else { tgt = clamp(tgt, -BESS_RATING, BESS_RATING); if (u.soc <= 5 && tgt > 0) tgt = 0; if (u.soc >= 95 && tgt < 0) tgt = 0; }
+    const tau = u.kind==='gt' ? 1.5 : 0.15;
+    let d = (tgt - u.P) * Math.min(1, dt/tau);
+    if (u.kind==='gt') d = clamp(d, -30*dt, 30*dt);
+    u.P += d;
+    const qt = clamp(u.qsp + (u.kind==='gt' ? 5 : 8) * (230 - V), u.kind==='gt' ? -120 : -150, u.kind==='gt' ? 120 : 150);
+    u.Q += (qt - u.Q) * Math.min(1, dt/0.5);
+    if (u.kind==='bess') u.soc = clamp(u.soc - u.P * dt * SET.sim.Turbo / 3600 / BESS_MWH * 100, 0, 100);
+  });
+
+  const gen = units.reduce((a,u) => a + u.P, 0);
+  const qgen = units.reduce((a,u) => a + u.Q, 0);
+  const loads = loadsIn(z);
+  const load = loads.reduce((a,l) => a + l.P, 0);
+  const qload = loads.reduce((a,l) => a + l.Q, 0);
+
+  zonePCCs(z).forEach(p => { if (!(p.cb && p.gridLive)){ p.P = 0; p.Q = 0; } });
+  if (gp){
+    m.f = gp.fg;
+    gp.P = load - gen; gp.Q = qload - qgen;
+    buses.forEach(b => { BUS[b].f = m.f; BUS[b].V = gp.vg - 0.02 * gp.Q; });
+    gp.Overload = Math.abs(gp.P) > PCC_RATING;
+  } else {
+    const H = 6, S = unitsIn(GT,z).filter(online).length * GT_RATING + 100;
+    const M = 2*H*S/FN, D = load * 0.02;
+    m.f = f + (gen - load - D*(f-FN)) / M * dt;
+    m.f = clamp(m.f, 45, 55);
+    buses.forEach(b => { BUS[b].f = m.f; BUS[b].V = 230 + 0.05 * (qgen - qload) * (TIE.cb ? 0.5 : 1); });
+  }
+  // phase angles across open breakers
+  PCC.forEach(p => { if (buses.includes(p.i) && !p.cb && p.gridLive) p.ang = wrap180(p.ang + 360 * (BUS[p.i].f - p.fg) * dt); });
+  if (!TIE.cb && z===1 && BUS[0].live && BUS[1].live) TIE.ang = wrap180(TIE.ang + 360 * (BUS[0].f - BUS[1].f) * dt);
+  if (TIE.cb){
+    const genA = [...GT, ...BESS].filter(u => u.bus===0).reduce((a,u)=>a+u.P,0);
+    const loadA = [...IT, ...COOL].filter(l => l.bus===0).reduce((a,l)=>a+l.P,0);
+    TIE.flow = genA + PCC[0].P - loadA;
+  } else TIE.flow = 0;
+}
+
+/* ============================================================ trend samples */
+const samples = [];
+let lastSample = -1;
+function sample(){
+  const z1 = TIE.cb ? 0 : 1;
+  const busLoad = b => [...IT, ...COOL].filter(l => l.bus===b).reduce((a,l)=>a+l.P,0);
+  const gtT = b => GT.filter(u => u.bus===b).reduce((a,u)=>a+u.P,0);
+  const nf = b => BUS[b].live ? BUS[b].f : null;
+  samples.push({t:T,
+    fA:nf(0), fB:nf(1), vA:BUS[0].live?BUS[0].V:null, vB:BUS[1].live?BUS[1].V:null,
+    rA:BUS[0].rocof, rB:BUS[1].rocof,
+    pA:PCC[0].P, pB:PCC[1].P, ptA:PCC[0].cb?PCC[0].Pt:null, ptB:PCC[1].cb?PCC[1].Pt:null,
+    qA:PCC[0].Q, qB:PCC[1].Q, qtA:PCC[0].cb?PCC[0].Qt:null, qtB:PCC[1].cb?PCC[1].Qt:null,
+    lA:busLoad(0), lB:busLoad(1), bA:BESS[0].P, bB:BESS[1].P, gA:gtT(0), gB:gtT(1), sA:BESS[0].soc, sB:BESS[1].soc});
+  if (samples.length > 1900) samples.shift();
+  while (marks.length && marks[0].t < T - 900) marks.shift();
+}
+
+/* ============================================================ binding helpers for the panels */
+const BF = {}, H = {}; let bid = 0;
+let binds = [];
+function bt(fn){ const id='b'+(bid++); BF[id] = el => { const v = fn(); if (el.textContent !== v) el.textContent = v; }; return `data-b="${id}"`; }
+function bc(base, fn){ const id='b'+(bid++); BF[id] = el => { const c = base+' '+fn(); if (el.className !== c) el.className = c; }; return `data-b="${id}" class="${base}"`; }
+function bfn(fn){ const id='b'+(bid++); BF[id] = fn; return `data-b="${id}"`; }
+function hydrate(root){ root.querySelectorAll('[data-b]:not([data-bound])').forEach(el => { el.dataset.bound = 1; binds.push({el, fn:BF[el.dataset.b]}); }); }
+function hid(fn){ const id='h'+(bid++); H[id] = fn; return `data-h="${id}"`; }
+const ref = r => `<i class="ref">${r}</i>`;
+
+function btn(label, fn, cls=''){ return `<button class="btn ${cls}" ${hid(fn)}>${label}</button>`; }
+function cmd(label, r, val, fn, cls=''){
+  return `<button class="btn ${cls}" title="${LD}${r}" ${hid(() => confirmCmd(label, r, val, fn))}>${label}</button>`;
+}
+function led(label, r, fn){ return `<span ${bc('led', fn)} title="${LD}${r}">${label}${ref(r)}</span>`; }
+function pfText(P, Q, closed){
+  const S = Math.hypot(P || 0, Q || 0);
+  if (!closed || S < 1) return '—';
+  return `${fmt(Math.abs(P) / S, 3)} ${Math.abs(Q) < 0.5 ? '' : Q > 0 ? 'site imports Q' : 'site exports Q'}`;
+}
+function val(label, r, fn, unit=''){ return `<div class="row"><span class="lb">${label}${ref(r)}</span><span class="v" ${bt(fn)}></span><span class="u">${unit}</span></div>`; }
+function apc(label, r, get, set, unit='', stepv='any'){
+  const iid = 'i'+(bid++);
+  return `<div class="row" title="${LD}${r}"><span class="lb">${label}${ref(r)}</span>
+    <span class="v" ${bt(() => fmt(get(), decimals(get())))}></span><span class="u">${unit}</span>
+    <input type="number" id="${iid}" step="${stepv}" value="${get()}">
+    <button class="btn sm" ${hid(() => { const v = parseFloat(document.getElementById(iid).value); if (isFinite(v)){ LIVE ? ctl(r, v) : set(v); log('cmd', `${r} := ${v}`); } })}>Set</button></div>`;
+}
+const decimals = v => Math.abs(v) < 0.1 && v !== 0 ? 3 : Math.abs(v) < 10 && v % 1 ? 2 : (v % 1 ? 1 : 0);
+function inc(label, r, opts, get, set){
+  const iid = 'i'+(bid++);
+  return `<div class="row" title="${LD}${r}"><span class="lb">${label}${ref(r)}</span>
+    <select id="${iid}">${opts.map(([v,t]) => `<option value="${v}" ${get()==v?'selected':''}>${t}</option>`).join('')}</select>
+    <button class="btn sm" ${hid(() => { const v = parseInt(document.getElementById(iid).value); LIVE ? ctl(r, v) : set(v); log('cmd', `${r} := ${v}`); })}>Set</button></div>`;
+}
+function spcToggle(label, r, get, set){
+  return `<div class="row" title="${LD}${r}"><span class="lb">${label}${ref(r)}</span><span ${bc('led', () => get() ? 'on' : '')} ${''}><span ${bt(() => get() ? 'On' : 'Off')}></span></span>
+    <button class="btn sm" ${hid(() => confirmCmd(`${label}: ${get() ? 'off' : 'on'}`, r, !get(), () => LIVE ? ctl(r, !get()) : set(!get())))}>${'Toggle'}</button></div>`;
+}
+
+/* ============================================================ modal */
+function openModal(title, html){ $('#mT').innerHTML = title; const b = $('#mB'); b.innerHTML = html; hydrate(b); $('#modal').classList.add('on'); }
+function closeModal(){ $('#modal').classList.remove('on'); $('#mB').innerHTML = ''; binds = binds.filter(x => x.el.isConnected); }
+$('#mX').onclick = closeModal;
+$('#modal').addEventListener('mousedown', e => { if (e.target.id==='modal') closeModal(); });
+let pendingReturn = null;
+function confirmCmd(label, r, v, fn){
+  const back = $('#modal').classList.contains('on') ? { t: $('#mT').innerHTML, html: lastFaceplate } : null;
+  openModal('Confirm command', `
+    <div>${label}</div>
+    <div class="sbo">${LD}${r}.Oper.ctlVal = ${typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : v}<br><span style="color:var(--muted)">direct control with enhanced security · select-before-operate on the real HMI</span></div>
+    <div class="btns" style="justify-content:flex-end">${btn('Cancel', () => back ? reopen(back) : closeModal())}${btn('Operate', () => { fn(); back ? reopen(back) : closeModal(); }, 'pri')}</div>`);
+}
+let lastFaceplate = null;
+function reopen(back){ if (back.html) back.html(); else closeModal(); }
+
+/* ============================================================ faceplates */
+const STATE = ['Stopped','Starting','Ready','Synchronising','On line','Tripped'];
+function faceplate(id){
+  const [k, n] = id.split(':'); const i = +n;
+  lastFaceplate = () => faceplate(id);
+  if (k==='gt' || k==='bess'){
+    const u = k==='gt' ? GT[i] : BESS[i], L = u.ln;
+    openModal(`${u.name} <span style="color:var(--muted);font-weight:400">${k==='gt'?'gas turbine 200 MW':'BESS 200 MW / 400 MWh'}</span>${ref(L)}`, `
+      <div style="margin-bottom:8px">${led('Available', L+'.Available', () => u.state!==5 ? 'on':'alarm')}${led('Running', L+'.Running', () => u.state>=2 && u.state<=4 ? 'on':'')}${led('CB closed', L+'.CBClosed', () => u.cb ? 'on':'')}${led('Trip', L+'.Trip', () => u.state===5 ? 'alarm':'')}</div>
+      <div class="grid2">
+        ${val('State', L+'.State', () => STATE[u.state] + (u.state===1 ? ` (${fmt(u.timer,0)} s)` : ''))}
+        ${val('P', L+'.PMeas', () => fmt(u.P,1), 'MW')}
+        ${val('Q', L+'.QMeas', () => fmt(u.Q,1), 'Mvar')}
+        ${val('P basepoint sent', L+'.PSp', () => fmt(u.psp,1), 'MW')}
+        ${val('Q basepoint sent', L+'.QSp', () => fmt(u.qsp,1), 'Mvar')}
+        ${val('Reserve up', L+'.SpinRsvUp', () => fmt(headroomUp(u),1), 'MW')}
+        ${val('Reserve down', L+'.SpinRsvDw', () => fmt(headroomDw(u),1), 'MW')}
+        ${k==='bess' ? val('SOC', L+'.SOC', () => fmt(u.soc,1), '%') : ''}
+      </div>
+      ${k==='gt' ? `<div class="sub">Setting</div>${apc('Fixed basepoint', L+'.Basepoint', () => u.bp, v => u.bp = clamp(v,20,200), 'MW', 1)}` : ''}
+      ${k==='bess' ? `<div class="sub">Simulator</div>${apc('Force SOC', L+'.SimSOC', () => +u.soc.toFixed(1), v => u.soc = clamp(v,0,100), '%', 1)}` : ''}
+      <div class="sub">Commands</div>
+      <div class="btns">
+        ${cmd('Start', L+'.Start', true, () => unitCmd(u,'start'))}
+        ${cmd('Stop', L+'.Stop', true, () => unitCmd(u,'stop'))}
+        ${cmd('Close breaker', L+'.CB', true, () => unitCmd(u,'close'), 'pri')}
+        ${cmd('Open breaker', L+'.CB', false, () => unitCmd(u,'open'))}
+        ${cmd('Sim trip', L+'.SimTrip', true, () => unitCmd(u,'trip'), 'dng')}
+      </div>`);
+  }
+  if (k==='it' || k==='cool'){
+    const l = k==='it' ? IT[i] : COOL[i], L = l.ln;
+    openModal(`${l.name} <span style="color:var(--muted);font-weight:400">${k==='it'?'IT hall feeder, 160 MW':'cooling and auxiliaries, 40 MW'}</span>${ref(L)}`, `
+      <div style="margin-bottom:8px">${led('CB closed', L+'.CBClosed', () => l.cb && !l.shed ? 'on':'')}${led('Shed by FLS', L+'.Shed', () => l.shed ? 'alarm':'')}</div>
+      <div class="grid2">${val('P', L+'.PMeas', () => fmt(l.P,1), 'MW')}${val('Q', L+'.QMeas', () => fmt(l.Q,1), 'Mvar')}</div>
+      ${inc('FLS priority', L+'.Priority', [[0,'0 never'],[1,'1 first'],[2,'2'],[3,'3'],[4,'4'],[5,'5']], () => l.prio, v => l.prio = v)}
+      <div class="btns">${cmd('Close breaker', L+'.CB', true, () => loadCB(l, true), 'pri')}${cmd('Open breaker', L+'.CB', false, () => loadCB(l, false))}</div>`);
+  }
+  if (k==='pcc'){ tab('zones'); closeModal(); }
+  if (k==='tie'){ tab('zones'); closeModal(); }
+}
+
+/* ============================================================ synchroscope */
+function synchroscope(getAng, getOk, getActive){
+  return `<svg width="92" height="92" viewBox="-46 -46 92 92" ${bfn(el => {
+      const a = getAng(), act = getActive();
+      el.querySelector('.ptr').setAttribute('transform', `rotate(${act ? a : 0})`);
+      el.querySelector('.ptr').style.opacity = act ? 1 : .25;
+      el.querySelector('.win').style.fill = getOk() ? 'var(--good)' : '#2F3B40';
+      const w = SET.trans.SyncDAng * Math.PI/180, r = 40;
+      el.querySelector('.win').setAttribute('d', `M0 0 L${r*Math.sin(-w)} ${-r*Math.cos(w)} A${r} ${r} 0 0 1 ${r*Math.sin(w)} ${-r*Math.cos(w)} Z`);
+    })}>
+    <circle r="40" fill="#11171A" stroke="#3A464B"/>
+    <path class="win" d="" fill="#2F3B40"/>
+    ${[...Array(12)].map((_,i) => `<line x1="0" y1="-40" x2="0" y2="-35" stroke="#56656B" transform="rotate(${i*30})"/>`).join('')}
+    <text y="-24" text-anchor="middle" font-size="8" fill="#6E7A7D">0°</text>
+    <g class="ptr"><line x1="0" y1="6" x2="0" y2="-36" stroke="var(--lime)" stroke-width="2.5" stroke-linecap="round"/></g>
+    <circle r="3.5" fill="var(--ink)"/>
+  </svg>`;
+}
+
+/* ============================================================ panels */
+const MODES = ['Dead','Grid connected','Planned islanding','Islanded','Resynchronising','Tie synchronising','Merged (tie closed)'];
+function zoneCard(z){
+  const L = ZL[z], M = `MODEGAPC${z+1}`, P = `PCCGAPC${z+1}`, p = PCC[z], m = ZN[z];
+  return `<div class="card"><div class="card-h"><span class="sw" style="background:var(--z${L})"></span>Zone ${L}${ref(M)}<span class="sp"></span>
+      <span ${bt(() => MODES[m.mode])} style="font-weight:600"></span></div>
+    <div class="card-b">
+      <div class="stepper">${[[1,'Grid<br>connected'],[2,'Planned<br>islanding'],[3,'Islanded'],[4,'Resync'],[z?5:-1, z?'Tie sync /<br>merged':'—']].map(([k,t]) =>
+        `<div ${bc('', () => (m.mode===k || (z===1 && k===5 && m.mode===6)) ? 'on' : '')}>${t}</div>`).join('')}</div>
+      <div>${led('Secondary control active', M+'.CorrActive', () => m.corr ? 'on':'')}${led('N-1 OK', M+'.N1Ok', () => m.n1 ? 'on':'warn')}${led('Loss of mains', M+'.LoMDet', () => m.lomDet ? 'alarm':'')}${led('Transition alarm', M+'.Alm', () => m.alm ? 'alarm':'')}${led('Islanding possible', M+'.IslandOk', () => m.islOk ? 'on':'')}</div>
+      <div class="kpis">
+        <div class="kpi"><span>Generation${ref(M+'.TotPGen')}</span><b ${bt(() => fmt(z===1&&TIE.cb?0:m.gen,0))}></b><b><small> MW</small></b></div>
+        <div class="kpi"><span>Load${ref(M+'.TotPLoad')}</span><b ${bt(() => fmt(z===1&&TIE.cb?0:m.load,0))}></b><b><small> MW</small></b></div>
+        <div class="kpi"><span>Reserve up${ref(M+'.ReserveUp')}</span><b ${bt(() => fmt(z===1&&TIE.cb?0:m.reserveUp,0))}></b><b><small> MW</small></b></div>
+        <div class="kpi"><span>Reserve dn${ref(M+'.ReserveDw')}</span><b ${bt(() => fmt(z===1&&TIE.cb?0:m.reserveDw,0))}></b><b><small> MW</small></b></div>
+      </div>
+      <div class="btns">
+        ${cmd('Planned islanding', M+'.IslandReq', true, () => islandReq(z), 'pri')}
+        ${cmd('Resynchronise', M+'.ResyncReq', true, () => resyncReq(z), 'pri')}
+        ${cmd('Open PCC', P+'.CB', false, () => pccOpen(z), 'dng')}
+      </div>
+      <div class="sub">PCC ${L}, utility ${L} 250 MW${ref(P)}</div>
+      <div style="display:flex;gap:10px">
+        <div style="flex:1">
+          <div style="margin-bottom:4px">${led('Closed', P+'.CBClosed', () => p.cb ? 'on':'')}${led('Grid live', P+'.GridLive', () => p.gridLive ? 'on':'alarm')}${led('Overload', P+'.Overload', () => p.Overload ? 'alarm':'')}</div>
+          ${val('Import P', P+'.PMeas', () => fmt(p.P,1), 'MW')}
+          ${val('Import Q', P+'.QMeas', () => fmt(p.Q,1), 'Mvar')}
+          ${val('Power factor', P+'.PMeas / QMeas', () => pfText(p.P, p.Q, p.cb))}
+          ${val('Utility f / V', P+'.GridHz', () => p.gridLive ? `${fmt(p.fg,3)} Hz · ${fmt(p.vg,1)} kV` : 'dead')}
+        </div>
+        <div style="text-align:center">${synchroscope(() => p.ang, () => p.syncOk, () => !p.cb && p.gridLive)}
+          <div style="font-size:10px;color:var(--ink2)" ${bt(() => !p.cb && p.gridLive ? `df ${fmt(p.dHz,3)} Hz · dV ${fmt(p.dV,1)} kV · ${fmt(p.ang,0)}°` : 'sync-check idle')}></div>
+          <div>${led('Sync OK', P+'.SyncOk', () => p.syncOk ? 'on':'')}</div></div>
+      </div>
+      <div class="sub">Targets</div>
+      ${apc('Active import target', P+'.PTarget', () => p.PtSet, v => p.PtSet = clamp(v,-250,250), 'MW', 1)}
+      ${val('Ramped target in force', P+'.PTarget', () => fmt(p.Pt,1), 'MW')}
+      ${inc('Reactive mode', P+'.QMode', [[0,'0 Q setpoint'],[1,'1 Power factor'],[2,'2 Q(V)']], () => p.qmode, v => p.qmode = v)}
+      <div ${bfn(el => el.style.display = p.qmode===0 ? '' : 'none')}>${apc('Reactive import target', P+'.QTarget', () => p.QtSet, v => p.QtSet = v, 'Mvar', 1)}</div>
+      <div ${bfn(el => el.style.display = p.qmode===1 ? '' : 'none')}>${apc('Power factor target', P+'.PFTarget', () => p.pf, v => p.pf = clamp(v,-1,1), '', 0.01)}</div>
+      <div ${bfn(el => el.style.display = p.qmode===2 ? '' : 'none')}>
+        ${apc('Q(V) reference', P+'.QVVref', () => p.qvVref, v => p.qvVref = v, 'kV', 0.5)}
+        ${apc('Q(V) slope', P+'.QVSlope', () => p.qvSlope, v => p.qvSlope = v, 'Mvar/kV', 1)}
+        ${apc('Q(V) deadband', P+'.QVDeadband', () => p.qvDb, v => p.qvDb = v, 'kV', 0.1)}
+      </div>
+      <div ${bfn(el => el.style.display = p.qmode ? '' : 'none')}>${apc('Reactive limit', P+'.QVMax', () => p.qvMax, v => p.qvMax = v, 'Mvar', 1)}</div>
+      ${val('Reactive target in force', P+'.QTargetAct', () => fmt(p.qtAct,1), 'Mvar')}
+    </div></div>`;
+}
+function tieCard(){
+  const R = 'TIEGAPC1';
+  return `<div class="card"><div class="card-h">Bus tie${ref(R)}<span class="sp"></span><span ${bt(() => TIE.cb ? 'Closed, one island' : ZN[1].mode===5 ? 'Synchronising B onto A' : 'Open')}></span></div>
+    <div class="card-b" style="display:flex;gap:10px">
+      <div style="flex:1">
+        <div>${led('Closed', R+'.CBClosed', () => TIE.cb ? 'on':'')}${led('Sync OK', R+'.SyncOk', () => TIE.syncOk ? 'on':'')}</div>
+        ${val('df A − B', R+'.DHz', () => TIE.cb ? '0' : fmt(BUS[0].f - BUS[1].f,3), 'Hz')}
+        ${val('dV A − B', R+'.DV', () => TIE.cb ? '0' : fmt(BUS[0].V - BUS[1].V,1), 'kV')}
+        ${val('Angle', R+'.DAng', () => TIE.cb ? '0' : fmt(TIE.ang,0), '°')}
+        <div style="font-size:11px;color:var(--muted);margin:4px 0">Interlock: both zones islanded, both PCCs open.</div>
+        <div class="btns">${cmd('Close (sync B onto A)', R+'.CB', true, tieClose, 'pri')}${cmd('Open', R+'.CB', false, tieOpen, 'dng')}</div>
+      </div>
+      <div>${synchroscope(() => TIE.ang, () => TIE.syncOk, () => !TIE.cb && BUS[0].live && BUS[1].live)}</div>
+    </div></div>`;
+}
+function ctrlPane(){
+  const A = SET.apfc, R = SET.rpvc, Tr = SET.trans;
+  const s = (o,k) => [() => o()[k], v => o()[k] = v];
+  const a = k => s(() => SET.apfc, k), r = k => s(() => SET.rpvc, k), t = k => s(() => SET.trans, k);
+  return `
+  <div class="card"><div class="card-h">Controller${ref('GAPC13')}<span class="sp"></span></div><div class="card-b">
+    ${spcToggle('Controller enable', 'GAPC13.Enable', () => SET.ems.enable, v => { SET.ems.enable = v; $('#hEnable').checked = v; })}
+    ${val('Health', 'GAPC13.Health', () => ['','1 ok','2 warning','3 alarm'][health()])}
+    ${val('Heartbeat', 'GAPC13.Heartbeat', () => String(HB))}
+  </div></div>
+  <div class="card"><div class="card-h">Active power and frequency${ref('GAPC14')}<span class="sp"></span><span style="font-weight:400;color:var(--ink2);font-size:11px">multi-droop, BESS fast loop + GT slow loop</span></div><div class="card-b">
+    ${spcToggle('APFC enable', 'GAPC14.Enable', () => SET.apfc.enable, v => SET.apfc.enable = v)}
+    <div class="sub">Island</div>
+    ${apc('Frequency target', 'GAPC14.HzTarget', ...a('HzTarget'), 'Hz', 0.01)}
+    ${apc('FRC ratio', 'GAPC14.FRCRatio', ...a('FRCRatio'), 'MW/Hz', 10)}
+    <div class="sub">Grid connected</div>
+    ${apc('Frequency response droop', 'GAPC14.FRDroop', ...a('FRDroop'), '%', 0.5)}
+    ${apc('Frequency response deadband', 'GAPC14.FRDeadband', ...a('FRDeadband'), 'Hz', 0.001)}
+    ${apc('PCC target ramp', 'GAPC14.PRamp', ...a('PRamp'), 'MW/s', 1)}
+    <div class="sub">Loop tuning</div>
+    ${apc('BESS loop Kp', 'GAPC14.FastKp', ...a('FastKp'), '', 0.05)}
+    ${apc('BESS loop Ki', 'GAPC14.FastKi', ...a('FastKi'), '1/s', 0.1)}
+    ${apc('Turbine loop Ki', 'GAPC14.SlowKi', ...a('SlowKi'), '1/s', 0.005)}
+    <div style="font-size:11px;color:var(--muted)">Raise the BESS gains well above the defaults and the loop rings on the trends: a live talking point.</div>
+  </div></div>
+  <div class="card"><div class="card-h">Reactive power and voltage${ref('GAPC15')}</div><div class="card-b">
+    ${spcToggle('RPVC enable', 'GAPC15.Enable', () => SET.rpvc.enable, v => SET.rpvc.enable = v)}
+    ${apc('Island voltage target', 'GAPC15.VTarget', ...r('VTarget'), 'kV', 0.5)}
+    ${apc('Kp', 'GAPC15.Kp', ...r('Kp'), '', 0.05)}
+    ${apc('Ki', 'GAPC15.Ki', ...r('Ki'), '1/s', 0.05)}
+    ${apc('Island error gain', 'GAPC15.SCRRatio', ...r('SCRRatio'), 'Mvar/kV', 1)}
+    ${apc('PCC reactive ramp', 'GAPC15.QRamp', ...r('QRamp'), 'Mvar/s', 1)}
+  </div></div>
+  <div class="card"><div class="card-h">Transitions${ref('GAPC18')}</div><div class="card-b">
+    <div class="sub">Loss of mains detection</div>
+    ${apc('df pickup', 'GAPC18.LoMDf', ...t('LoMDf'), 'Hz', 0.05)}
+    ${apc('df delay', 'GAPC18.LoMDfDelay', ...t('LoMDfDelay'), 's', 0.05)}
+    ${apc('ROCOF pickup', 'GAPC18.LoMRocof', ...t('LoMRocof'), 'Hz/s', 0.05)}
+    ${apc('ROCOF delay', 'GAPC18.LoMRocofDelay', ...t('LoMRocofDelay'), 's', 0.05)}
+    <div class="sub">Synchronisation</div>
+    ${apc('Slip', 'GAPC18.SyncSlip', ...t('SyncSlip'), 'Hz', 0.01)}
+    ${apc('Window df', 'GAPC18.SyncDf', ...t('SyncDf'), 'Hz', 0.01)}
+    ${apc('Window dV', 'GAPC18.SyncDV', ...t('SyncDV'), 'kV', 0.5)}
+    ${apc('Window angle', 'GAPC18.SyncDAng', ...t('SyncDAng'), '°', 1)}
+    <div class="sub">Planned islanding</div>
+    ${apc('Open at |P| below', 'GAPC18.IslandPTol', ...t('IslandPTol'), 'MW', 1)}
+    ${apc('Open at |Q| below', 'GAPC18.IslandQTol', ...t('IslandQTol'), 'Mvar', 1)}
+    ${apc('Reserve margin needed', 'GAPC18.IslandMargin', ...t('IslandMargin'), 'MW', 10)}
+    ${apc('Timeout', 'GAPC18.Timeout', ...t('Timeout'), 's', 10)}
+  </div></div>`;
+}
+function socPane(){
+  const C = () => SET.socm, s = k => [() => C()[k], v => C()[k] = v];
+  const bar = j => {
+    const u = () => BESS[j];
+    return `<div class="card"><div class="card-h"><span class="sw" style="background:var(--z${ZL[j]})"></span>BESS ${ZL[j]}${ref('ZBAT'+(j+1))}<span class="sp"></span>
+       <span ${bt(() => fmt(u().soc,1)+' %')} style="font-size:16px"></span></div><div class="card-b">
+      <div class="socbar"><div class="fill" ${bfn(el => { el.style.width = u().soc+'%'; el.style.background = u().wrn===2||u().wrn===4 ? 'var(--serious)' : u().wrn ? 'var(--warn)' : `var(--z${ZL[j]})`; })}></div>
+        ${['LowLowThr','LowThr','HighThr','HighHighThr'].map(k => `<div class="thr" ${bfn(el => el.style.left = C()[k]+'%')}><span ${bt(() => fmt(C()[k],0))}></span></div>`).join('')}</div>
+      <div class="grid2">
+        ${val('Warning', 'GAPC16.WrnType'+(j+1), () => ['normal','low','low-low','high','high-high'][u().wrn])}
+        ${val('SOCM basepoint', 'GAPC16.UpdBase'+(j+1), () => fmt(u().base,1), 'MW')}
+        ${val('P', 'ZBAT'+(j+1)+'.PMeas', () => fmt(u().P,1), 'MW')}
+        ${val('Headroom up', 'ZBAT'+(j+1)+'.SpinRsvUp', () => fmt(headroomUp(u()),0), 'MW')}
+      </div></div></div>`;
+  };
+  return bar(0) + bar(1) + `
+  <div class="card"><div class="card-h">State of charge management${ref('GAPC16')}<span class="sp"></span><span style="font-weight:400;color:var(--ink2);font-size:11px">ZAC StateOfChargeMgmt</span></div><div class="card-b">
+    ${spcToggle('SOCM enable', 'GAPC16.Enable', () => C().enable, v => C().enable = v)}
+    ${apc('Basepoint in normal band', 'GAPC16.TargetBase', ...s('TargetBase'), 'MW', 1)}
+    <div class="sub">Thresholds</div>
+    ${apc('Low-low', 'GAPC16.LowLowThr', ...s('LowLowThr'), '%', 1)}
+    ${apc('Low', 'GAPC16.LowThr', ...s('LowThr'), '%', 1)}
+    ${apc('High', 'GAPC16.HighThr', ...s('HighThr'), '%', 1)}
+    ${apc('High-high', 'GAPC16.HighHighThr', ...s('HighHighThr'), '%', 1)}
+    <div class="sub">Correction power</div>
+    ${apc('Charge at low-low', 'GAPC16.LowLowP', ...s('LowLowP'), 'MW', 5)}
+    ${apc('Charge at low', 'GAPC16.LowP', ...s('LowP'), 'MW', 5)}
+    ${apc('Discharge at high', 'GAPC16.HighP', ...s('HighP'), 'MW', 5)}
+    ${apc('Discharge at high-high', 'GAPC16.HighHighP', ...s('HighHighP'), 'MW', 5)}
+  </div></div>`;
+}
+function flsPane(){
+  const F = () => SET.fls, s = k => [() => F()[k], v => F()[k] = v];
+  const rowL = l => `<tr><td>${l.name}${ref(l.ln)}</td><td>${l.kind==='it'?'IT':'Cooling'}</td>
+    <td class="n" ${bt(() => fmt(l.P,0))}></td>
+    <td><select ${hid(()=>{})} ${bfn(el => { if (document.activeElement !== el && +el.value !== l.prio) el.value = l.prio; })} data-prio="${l.kind}:${l.i}">${[0,1,2,3,4,5].map(v => `<option ${l.prio===v?'selected':''}>${v}</option>`).join('')}</select></td>
+    <td><span ${bc('led', () => l.shed ? 'alarm' : l.cb ? 'on' : '')}><span ${bt(() => l.shed ? 'Shed' : l.cb ? 'Closed' : 'Open')}></span></span></td></tr>`;
+  return `
+  <div class="card"><div class="card-h">Fast load shedding${ref('GAPC17')}<span class="sp"></span>${cmd('Reset latches', 'GAPC17.Reset', true, flsReset, 'sm')}</div><div class="card-b">
+    <div>${led('Triggered', 'GAPC17.Triggered', () => FLS.triggered ? 'alarm':'')}${led('Actuation', 'GAPC17.Actuation', () => FLS.actuation ? 'alarm':'')}${led('Adequacy', 'GAPC17.Adequacy', () => FLS.triggered ? (FLS.adequacy ? 'on':'alarm') : '')}</div>
+    <div class="kpis">
+      <div class="kpi"><span>Source${ref('GAPC17.Source')}</span><b style="font-size:12px" ${bt(() => ['—','GT trip','BESS trip','PCC import','Under-freq'][FLS.source])}></b></div>
+      <div class="kpi"><span>Loads shed${ref('GAPC17.NShed')}</span><b ${bt(() => String(FLS.nShed))}></b></div>
+      <div class="kpi"><span>Shed${ref('GAPC17.Shed')}</span><b ${bt(() => fmt(FLS.shed,0))}></b><b><small> MW</small></b></div>
+      <div class="kpi"><span>Remaining${ref('GAPC17.Remaining')}</span><b ${bt(() => fmt(FLS.remaining,0))}></b><b><small> MW</small></b></div>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin:4px 0">Islanded zones only. Required shed = power lost (0.5 s before) + margin − reserve before the event. Priority 1 sheds first, largest first within a priority.</div>
+    ${spcToggle('FLS enable', 'GAPC17.Enable', () => F().enable, v => F().enable = v)}
+    ${apc('Margin', 'GAPC17.Margin', ...s('Margin'), 'MW', 5)}
+    ${apc('UF backup pickup', 'GAPC17.UFPickup', ...s('UFPickup'), 'Hz', 0.1)}
+    ${apc('UF backup shed', 'GAPC17.UFValue', ...s('UFValue'), 'MW', 10)}
+    ${apc('UF backup delay', 'GAPC17.UFDelay', ...s('UFDelay'), 's', 0.1)}
+    ${apc('Lockout', 'GAPC17.Lockout', ...s('Lockout'), 's', 1)}
+  </div></div>
+  <div class="card"><div class="card-h">Load priorities<span class="sp"></span><span style="font-weight:400;color:var(--ink2);font-size:11px">LOADGAPC / COOLGAPC .Priority</span></div><div class="card-b">
+    <table class="t"><thead><tr><th>Feeder</th><th>Type</th><th style="text-align:right">MW</th><th>Prio</th><th>State</th></tr></thead>
+    <tbody>${[0,1,2,3,4,5,6,7].map(k => rowL(COOL[k]) + rowL(IT[k])).join('')}</tbody></table>
+  </div></div>`;
+}
+/* Which scenario can start now, from the live state; NEXT = natural follow-on */
+function scnState(n){
+  const a = ZN[0].mode, b = ZN[1].mode, tie = TIE.cb, ok = {cls:'', why:''};
+  const need = why => ({cls:'blocked', why});
+  switch (n){
+    case 1: case 12: return a !== 1 ? need('needs zone A grid connected') : tie ? need('needs the tie open') : ok;
+    case 2: return b !== 1 ? need('needs zone B grid connected') : !PCC[1].gridLive ? need('needs utility B') : ok;
+    case 3: return a !== 3 ? need('needs zone A islanded') : !PCC[0].gridLive ? need('restore utility A first') : {cls:'next', why:'NEXT · zone A is islanded'};
+    case 4: return tie ? need('needs the tie open') : !(GT[0].cb && GT[1].cb) ? need('needs GT A1 and A2 on line')
+      : FLS.triggered ? need('reset the FLS latches first') : ![1,3].includes(a) ? need('needs zone A grid connected or islanded') : ok;
+    case 5: return tie ? need('tie already closed') : !([1,3].includes(a) && [1,3].includes(b)) ? need('needs both zones grid connected or islanded') : ok;
+    case 6: case 7: case 10: case 11: return a !== 1 ? need('needs zone A grid connected') : ok;
+    case 8: return !BESS[0].cb ? need('needs BESS A on line') : ok;
+    case 9: return ![1,3].includes(a) ? need('needs zone A grid connected or islanded') : ok;
+  }
+  return ok;
+}
+/* Differences from the default state, in words */
+function siteDiff(){
+  const d = [];
+  ZN.forEach((z, i) => { if (z.mode !== 1) d.push(`zone ${ZL[i]} ${String(MODES[z.mode] || z.mode).toLowerCase()}`); });
+  if (TIE.cb) d.push('tie closed');
+  PCC.forEach((p, i) => {
+    if (!p.gridLive) d.push(`utility ${ZL[i]} lost`);
+    if (p.PtSet !== 150) d.push(`PCC ${ZL[i]} target ${fmt(p.PtSet,0)} MW`);
+    if (p.qmode) d.push(`PCC ${ZL[i]} ${['','PF','Q(V)'][p.qmode]} mode`); else if (p.QtSet) d.push(`PCC ${ZL[i]} Q target ${fmt(p.QtSet,0)} Mvar`);
+    if (p.hzOffSet) d.push(`utility ${ZL[i]} ${p.hzOffSet > 0 ? '+' : ''}${fmt(p.hzOffSet,2)} Hz`);
+    if (p.vOffSet) d.push(`utility ${ZL[i]} ${p.vOffSet > 0 ? '+' : ''}${fmt(p.vOffSet,1)} kV`);
+  });
+  const off = [...GT, ...BESS].filter(u => !u.cb).map(u => u.name);
+  if (off.length) d.push(`off line: ${off.join(', ')}`);
+  if (FLS.triggered) d.push('FLS latched');
+  if (SET.sim.Turbo !== 1) d.push(`turbo ${SET.sim.Turbo}`);
+  SET.sim.Pulse.forEach((x, i) => { if (x) d.push(`AI pulses ${ZL[i]}`); });
+  return d;
+}
+/* Manual steps worth proposing from the live state (the return from scenario 2 or 5) */
+const NEXT_STEPS = [
+  {t:'Resynchronise zone A', when:() => ZN[0].mode === 3 && PCC[0].gridLive, act:() => resyncReq(0), r:'MODEGAPC1.ResyncReq'},
+  {t:'Restore utility A', when:() => ZN[0].mode === 3 && !PCC[0].gridLive, act:() => setLoM(0, false), r:'SIMGAPC1.LoMA'},
+  {t:'Island zone B (unload and open the tie)', when:() => TIE.cb && ZN[1].mode === 6 && ZN[0].mode === 1, act:() => islandReq(1), r:'MODEGAPC2.IslandReq'},
+  {t:'Restore utility B', when:() => ZN[1].mode === 3 && !PCC[1].gridLive, act:() => setLoM(1, false), r:'SIMGAPC1.LoMB'},
+  {t:'Resynchronise zone B', when:() => ZN[1].mode === 3 && PCC[1].gridLive && !TIE.cb, act:() => resyncReq(1), r:'MODEGAPC2.ResyncReq'},
+];
+function scnPane(){
+  const S = () => SET.sim;
+  const ofs = (lbl, r, key, p, unit, st) => apc(lbl, r, () => PCC[p][key], v => PCC[p][key] = v, unit, st);
+  return `
+  <div class="card"><div class="card-h">Scenarios${ref('SIMGAPC1.Scenario / ScnRun')}<span class="sp"></span><span ${bt(() => SCN.run ? `#${SCN.run.n} step ${SCN.step+1}/${SCN.run.steps.length}` : 'idle')}></span></div><div class="card-b">
+    <div ${bc('site', () => siteDiff().length ? 'diff' : '')}><span ${bt(() => { const d = siteDiff(); return d.length ? 'Not at default: ' + d.join(' · ') : 'Site at default: every scenario starts from here'; })}></span></div>
+    <div class="nxt"><span class="lbl">Next:</span>
+      ${NEXT_STEPS.map(x => `<span ${bc('', () => x.when() ? '' : 'hide')}>${cmd(x.t, x.r, true, x.act, 'sm pri')}</span>`).join('')}
+      <span ${bc('', () => siteDiff().length ? '' : 'hide')}>${cmd('↺ Reset to default', 'SIMGAPC1.Reset', true, () => applyPreset(0), 'sm')}</span>
+      <span ${bc('lbl', () => siteDiff().length || NEXT_STEPS.some(x => x.when()) ? 'hide' : '')}>any scenario</span></div>
+    ${SCENARIOS.map(s => `<div ${bc('scn', () => SCN.run && SCN.run.n===s.n ? 'run' : scnState(s.n).cls)}><div class="no">${s.n}</div><div class="tx">${s.t}<small>${s.d}</small><div class="w">${s.w || ''}</div></div>
+      <span class="why" ${bt(() => SCN.run && SCN.run.n===s.n ? 'running' : scnState(s.n).why)}></span>
+      ${cmd('Run', 'SIMGAPC1.ScnRun', true, () => runScenario(s.n), 'sm pri')}</div>`).join('')}
+  </div></div>
+  <div class="card"><div class="card-h">Reset and presets${ref('SIMGAPC1.Reset / Preset / PresetApply')}</div><div class="card-b">
+    <div class="btns">
+      ${cmd('Reset to default', 'SIMGAPC1.Reset', true, () => { applyPreset(0); })}
+      ${[[1,'Zone A islanded'],[2,'Both islanded'],[3,'Both islanded, tie closed'],[4,'BESS A at 15 %'],[5,'Utility B lost']].map(([n,t]) => cmd(`${n} · ${t}`, 'SIMGAPC1.PresetApply', `Preset ${n}`, () => applyPreset(n), 'sm')).join('')}
+    </div>
+    <div class="sub">Validation run${ref('SIMGAPC1.TestRun')}</div>
+    <div class="row"><span class="lb">27 checks, 1980 s on the UCP; logs in /data/aa_runtime</span>${cmd('Run', 'SIMGAPC1.TestRun', true, testRun, 'sm pri')}</div>
+    <div class="row"><span class="lb">Step / passed / failed${ref('TestStep / TestPassed / TestFailed')}</span><span class="v" ${bt(() => `${TEST.step} / ${TEST.passed} / ${TEST.failed}`)}></span></div>
+  </div></div>
+  <div class="card"><div class="card-h">Manual events${ref('SIMGAPC1')}</div><div class="card-b">
+    <div class="btns">
+      ${cmd('Loss of mains A', 'SIMGAPC1.LoMA', true, () => setLoM(0,true), 'dng sm')}${cmd('Restore A', 'SIMGAPC1.LoMA', false, () => setLoM(0,false), 'sm')}
+      ${cmd('Loss of mains B', 'SIMGAPC1.LoMB', true, () => setLoM(1,true), 'dng sm')}${cmd('Restore B', 'SIMGAPC1.LoMB', false, () => setLoM(1,false), 'sm')}
+    </div>
+    ${ofs('Utility A frequency offset', 'SIMGAPC1.GridHzOffA', 'hzOffSet', 0, 'Hz', 0.05)}
+    ${ofs('Utility B frequency offset', 'SIMGAPC1.GridHzOffB', 'hzOffSet', 1, 'Hz', 0.05)}
+    ${ofs('Utility A voltage offset', 'SIMGAPC1.GridVOffA', 'vOffSet', 0, 'kV', 1)}
+    ${ofs('Utility B voltage offset', 'SIMGAPC1.GridVOffB', 'vOffSet', 1, 'kV', 1)}
+    ${apc('Load step busbar A', 'SIMGAPC1.LoadStepA', () => S().LoadStep[0], v => S().LoadStep[0] = v, 'MW', 10)}
+    ${apc('Load step busbar B', 'SIMGAPC1.LoadStepB', () => S().LoadStep[1], v => S().LoadStep[1] = v, 'MW', 10)}
+    <div class="sub">Datacenter load</div>
+    ${spcToggle('IT load variation ±25 %', 'SIMGAPC1.LoadVar', () => S().LoadVar, v => S().LoadVar = v)}
+    ${spcToggle('AI pulses, zone A', 'SIMGAPC1.PulseA', () => S().Pulse[0], v => S().Pulse[0] = v)}
+    ${spcToggle('AI pulses, zone B', 'SIMGAPC1.PulseB', () => S().Pulse[1], v => S().Pulse[1] = v)}
+    ${apc('Pulse amplitude', 'SIMGAPC1.PulsePct', () => S().PulsePct, v => S().PulsePct = v, '%', 5)}
+    ${apc('Pulse period', 'SIMGAPC1.PulsePeriod', () => S().PulsePeriod, v => S().PulsePeriod = Math.max(2,v), 's', 1)}
+    <div class="sub">Realism</div>
+    ${apc('PCC metering filter', 'SIMGAPC1.MeasTau', () => S().MeasTau, v => S().MeasTau = Math.max(0,v), 's', 0.05)}
+    ${apc('Basepoint delay', 'SIMGAPC1.CmdDelay', () => S().CmdDelay, v => S().CmdDelay = Math.max(0,v), 's', 0.05)}
+    ${apc('Turbo (slow states)', 'SIMGAPC1.Turbo', () => S().Turbo, v => S().Turbo = clamp(v,1,100), 'x', 1)}
+  </div></div>`;
+}
+function renderEvents(){
+  const p = $('#p-ev');
+  p.innerHTML = `<div class="btns">${btn('Acknowledge all', ackAll, 'sm')}<span style="color:var(--muted);font-size:11px;align-self:center">Alarms, warnings, commands and state changes, newest first</span></div>` +
+    events.map(e => `<div class="ev ${e.sev} ${e.ack?'':'unack'}"><span class="tm">${hms(e.t)}</span><span class="sv"></span><span class="tx">${e.txt}</span></div>`).join('');
+  evDirty = false;
+}
+function ackAll(){ events.forEach(e => e.ack = true); unack = 0; evDirty = true; }
+$('#ackbtn').onclick = ackAll;
+
+let panelsBuilt = false;
+function buildPanels(){
+  binds = []; panelsBuilt = true;
+  $('#p-zones').innerHTML = zoneCard(0) + zoneCard(1) + tieCard();
+  $('#p-ctrl').innerHTML = ctrlPane();
+  $('#p-soc').innerHTML = socPane();
+  $('#p-fls').innerHTML = flsPane();
+  $('#p-scn').innerHTML = scnPane();
+  document.querySelectorAll('.pane').forEach(hydrate);
+}
+function tab(name){
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab===name));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id==='p-'+name));
+  if (name==='ev') renderEvents();
+}
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) tab(b.dataset.tab); };
+document.addEventListener('click', e => { const h = e.target.closest('[data-h]'); if (h && h.tagName !== 'SELECT') H[h.dataset.h](e); });
+document.addEventListener('change', e => {
+  const s = e.target.closest('[data-prio]'); if (!s) return;
+  const [k,i] = s.dataset.prio.split(':'); const l = (k==='it'?IT:COOL)[+i]; LIVE ? ctl(`${l.ln}.Priority`, +s.value) : (l.prio = +s.value); log('cmd', `${l.ln}.Priority := ${s.value}`);
+});
+
+/* ============================================================ SLD */
+const busY = [150, 430], NS = 'http://www.w3.org/2000/svg';
+const zcol = b => (TIE.cb || zoneOfBus(b)===0) && (TIE.cb || b===0) ? 'var(--zA)' : 'var(--zB)';
+const feeders = [];
+function buildSLD(){
+  let s = '';
+  for (let b=0; b<2; b++){
+    const y = busY[b], L = ZL[b];
+    s += `<rect x="8" y="${y-62}" width="150" height="112" rx="6" class="box"/>
+      <text x="18" y="${y-43}" class="t-h">BUSBAR ${L} · 230 kV</text>
+      <text x="18" y="${y-19}" class="t-big" id="bf${b}"></text>
+      <text x="18" y="${y}" class="t-m" id="bv${b}"></text>
+      <text x="18" y="${y+16}" class="t-s" id="br${b}"></text>
+      <rect x="18" y="${y+25}" width="130" height="17" rx="8.5" id="bmc${b}" class="modechip"/>
+      <text x="83" y="${y+37.5}" text-anchor="middle" class="t-chip" id="bm${b}"></text>
+      <title>${LD}BUSMMXU${b+1}.Hz · PPV.phsAB · BUSGAPC${b+1}.ROCOF · MODEGAPC${b+1}.Mode</title>`;
+    s += `<line x1="180" y1="${y}" x2="1150" y2="${y}" class="bus" id="bus${b}"/>`;
+    // PCC
+    const px = 215, gy = y - 112, cby = y - 58;
+    s += `<line x1="${px}" y1="${gy+18}" x2="${px}" y2="${cby}" class="ln" id="pcc${b}_l1"/>
+      <line x1="${px}" y1="${cby+14}" x2="${px}" y2="${y}" class="ln" id="pcc${b}_l2"/>
+      <line x1="${px}" y1="${gy+18}" x2="${px}" y2="${y}" class="flow" id="pcc${b}_fl"/>
+      <circle cx="${px}" cy="${gy}" r="18" class="sym" id="pcc${b}_sym"/>
+      <path d="M${px-9} ${gy} q4.5 -7 9 0 t9 0" fill="none" stroke="var(--ink)" stroke-width="2" id="pcc${b}_wave"/>
+      <rect x="${px-7}" y="${cby}" width="14" height="14" class="cb" id="pcc${b}_cb"/>
+      <text x="${px+30}" y="${gy-4}" class="t-h">UTILITY ${L} · PCC ${L}</text>
+      <text x="${px+30}" y="${gy+14}" class="t-m" id="pcc${b}_p"></text>
+      <text x="${px+30}" y="${gy+30}" class="t-s" id="pcc${b}_q"></text>
+      <text x="${px+30}" y="${gy+45}" class="t-s" id="pcc${b}_t"></text>
+      <text x="${px+30}" y="${gy+60}" class="t-s" id="pcc${b}_s"></text>
+      <rect x="${px-22}" y="${gy-22}" width="44" height="${y-gy+16}" class="hit" data-asset="pcc:${b}"><title>${LD}PCCGAPC${b+1}</title></rect>`;
+    // zone KPI line
+    s += `<text x="1140" y="${y-14}" class="t-kpi" id="zk${b}"></text>`;
+    // feeders
+    const list = [];
+    for (let i=0;i<5;i++) list.push(['gt', b*5+i, 285 + 62*i]);
+    list.push(['bess', b, 610]);
+    for (let h=0;h<4;h++){ list.push(['it', b*4+h, 702 + h*110]); list.push(['cool', b*4+h, 752 + h*110]); }
+    list.forEach(([k, i, x]) => { s += feederSVG(k, i, x, y); feeders.push({k, i, x}); });
+  }
+  // tie
+  const tx = 1150, ty = (busY[0]+busY[1])/2;
+  s += `<line x1="${tx}" y1="${busY[0]}" x2="${tx}" y2="${ty-8}" class="ln" id="tie_l1"/>
+    <line x1="${tx}" y1="${ty+8}" x2="${tx}" y2="${busY[1]}" class="ln" id="tie_l2"/>
+    <line x1="${tx}" y1="${busY[0]}" x2="${tx}" y2="${busY[1]}" class="flow" id="tie_fl"/>
+    <rect x="${tx-8}" y="${ty-8}" width="16" height="16" class="cb" id="tie_cb"/>
+    <text x="${tx+16}" y="${ty-22}" class="t-h">BUS TIE</text>
+    <text x="${tx+16}" y="${ty-5}" class="t-m" id="tie_st"></text>
+    <text x="${tx+16}" y="${ty+12}" class="t-s" id="tie_s1"></text>
+    <text x="${tx+16}" y="${ty+26}" class="t-s" id="tie_s2"></text>
+    <rect x="${tx-14}" y="${ty-40}" width="110" height="80" class="hit" data-asset="tie:0"><title>${LD}TIEGAPC1</title></rect>`;
+  $('#sld').innerHTML = s;
+  $('#sld').addEventListener('click', e => { const h = e.target.closest('[data-asset]'); if (h) faceplate(h.dataset.asset); });
+}
+function feederSVG(k, i, x, y){
+  const id = `${k}${i}`, cy = y + 80;
+  let sym = '';
+  if (k==='gt') sym = `<circle cx="${x}" cy="${cy}" r="23" class="ringbg"/><circle cx="${x}" cy="${cy}" r="23" class="ring" id="${id}_ring" transform="rotate(-90 ${x} ${cy})"/>
+      <circle cx="${x}" cy="${cy}" r="16" class="sym" id="${id}_sym"/><text x="${x}" y="${cy-3}" class="t-sym">G</text>
+      <path d="M${x-6} ${cy+7} q3 -4 6 0 t6 0" fill="none" stroke="var(--ink2)" stroke-width="1.5"/>`;
+  if (k==='bess') sym = `<circle cx="${x}" cy="${cy}" r="23" class="ringbg"/><circle cx="${x}" cy="${cy}" r="23" class="ring" id="${id}_ring" transform="rotate(-90 ${x} ${cy})"/>
+      <rect x="${x-15}" y="${cy-10}" width="30" height="20" rx="2" class="sym" id="${id}_sym"/><rect x="${x+15}" y="${cy-4}" width="3" height="8" fill="var(--ink2)"/>
+      <rect x="${x-12}" y="${cy-7}" width="0" height="14" fill="var(--ink2)" id="${id}_lvl"/>`;
+  if (k==='it') sym = `<rect x="${x-13}" y="${cy-16}" width="26" height="32" rx="2" class="sym" id="${id}_sym"/>
+      ${[0,1,2,3].map(r => `<line x1="${x-8}" x2="${x+8}" y1="${cy-10+r*7}" y2="${cy-10+r*7}" stroke="var(--ink2)" stroke-width="2"/><circle cx="${x+5}" cy="${cy-10+r*7}" r="1.2" fill="var(--lime)"/>`).join('')}`;
+  if (k==='cool') sym = `<circle cx="${x}" cy="${cy}" r="14" class="sym" id="${id}_sym"/>
+      <g id="${id}_fan">${[0,120,240].map(a => `<path d="M${x} ${cy} q-4 -8 0 -10 q4 2 0 10" fill="var(--ink2)" transform="rotate(${a} ${x} ${cy})"/>`).join('')}</g>`;
+  const unit = {gt:GT, bess:BESS, it:IT, cool:COOL}[k][i];
+  return `<line x1="${x}" y1="${y}" x2="${x}" y2="${y+28}" class="ln" id="${id}_l1"/>
+    <rect x="${x-7}" y="${y+28}" width="14" height="14" class="cb" id="${id}_cb"/>
+    <line x1="${x}" y1="${y+42}" x2="${x}" y2="${cy-(k==='gt'||k==='bess'?23:k==='it'?16:14)}" class="ln" id="${id}_l2"/>
+    <line x1="${x}" y1="${y}" x2="${x}" y2="${cy-(k==='gt'||k==='bess'?23:k==='it'?16:14)}" class="flow" id="${id}_fl"/>
+    ${sym}
+    <text x="${x}" y="${y+118}" class="t-n">${unit.name}</text>
+    <text x="${x}" y="${y+132}" class="t-v" id="${id}_p"></text>
+    <text x="${x}" y="${y+145}" class="t-x" id="${id}_x"></text>
+    <rect x="${x-26}" y="${y+22}" width="52" height="128" class="hit" data-asset="${k}:${i}"><title>${LD}${unit.ln} · click for faceplate</title></rect>`;
+}
+const flowOff = {};
+const MODE_SHORT = ['DEAD','GRID CONNECTED','ISLANDING','ISLANDED','RESYNC','TIE SYNC','MERGED'];
+const MODE_COL = ['var(--dead)','var(--teal)','var(--warn)','#3E5C9A','var(--warn)','var(--warn)','#3E5C9A'];
+function setA(id, a, v){ const el = document.getElementById(id); if (el && el.getAttribute(a) !== String(v)) el.setAttribute(a, v); }
+function setT(id, v){ const el = document.getElementById(id); if (el && el.textContent !== v) el.textContent = v; }
+function setS(id, p, v){ const el = document.getElementById(id); if (el) el.style[p] = v; }
+function flow(id, P, live, dir, rdt){
+  const on = live && Math.abs(P) > 0.5;
+  setS(id+'_fl', 'display', on ? '' : 'none');
+  if (!on) return;
+  flowOff[id] = ((flowOff[id]||0) + dir * Math.sign(P) * Math.min(40, 4 + Math.abs(P)/6) * rdt) % 1400;
+  setA(id+'_fl', 'stroke-dashoffset', (-flowOff[id]).toFixed(1));
+}
+function breaker(id, closed, live, tripped, col){
+  const el = document.getElementById(id+'_cb'); if (!el) return;
+  el.style.fill = closed ? (live ? col : '#8A9599') : 'var(--bg)';
+  el.style.stroke = tripped ? 'var(--serious)' : closed ? (live ? col : '#8A9599') : '#8A9599';
+  el.classList.toggle('blink', !!tripped);
+}
+function lineCol(id, live, col){ setS(id, 'stroke', live ? col : 'var(--dead)'); }
+function renderSLD(rdt){
+  for (let b=0;b<2;b++){
+    const B = BUS[b], z = zoneOfBus(b), m = ZN[TIE.cb ? 0 : b], col = zcol(b), live = B.live;
+    lineCol('bus'+b, live, col); setS('bus'+b, 'strokeDasharray', live ? '' : '10 8');
+    setT('bf'+b, live ? `${fmt(B.f,3)} Hz` : '— Hz');
+    setT('bv'+b, live ? `${fmt(B.V,1)} kV` : 'dead');
+    setT('br'+b, live ? `ROCOF ${fmt(B.rocof,2)} Hz/s` : '');
+    const md = b===1 && TIE.cb ? 6 : ZN[b].mode;
+    setT('bm'+b, MODE_SHORT[md]); setS('bmc'+b, 'fill', MODE_COL[md]);
+    const zz = ZN[z];
+    setT('zk'+b, b===1 && TIE.cb ? 'Merged into zone A' : `Zone ${ZL[b]} · gen ${fmt(zz.gen,0)} MW · load ${fmt(zz.load,0)} MW · reserve ↑ ${fmt(zz.reserveUp,0)} MW · N-1 ${zz.n1 ? 'OK' : 'NOT MET'}`);
+    // PCC
+    const p = PCC[b], pid = 'pcc'+b;
+    lineCol(pid+'_l1', p.gridLive, '#B9C3C5'); lineCol(pid+'_l2', live || (p.cb && p.gridLive), col);
+    setS(pid+'_sym', 'stroke', p.gridLive ? '#B9C3C5' : 'var(--serious)');
+    breaker(pid, p.cb, p.gridLive, false, col);
+    flow(pid, p.P, p.cb && p.gridLive, 1, rdt);
+    setT(pid+'_p', p.gridLive ? `${p.P >= 0 ? 'Import' : 'Export'} ${fmt(Math.abs(p.P),1)} MW` : 'UTILITY DEAD');
+    setT(pid+'_q', `Q ${fmt(p.Q,1)} Mvar · ${fmt(p.fg,3)} Hz · ${fmt(p.vg,1)} kV`);
+    setT(pid+'_t', p.cb ? `Target ${fmt(p.Pt,1)} MW · Q target ${fmt(p.qtAct,1)} Mvar (${['Q','PF','Q(V)'][p.qmode]})` : 'Breaker open');
+    setT(pid+'_s', !p.cb && p.gridLive && live ? `Sync-check df ${fmt(p.dHz,3)} Hz · ${fmt(p.ang,0)}° ${p.syncOk ? '· IN WINDOW' : ''}` : '');
+  }
+  feeders.forEach(({k,i}) => {
+    const u = {gt:GT, bess:BESS, it:IT, cool:COOL}[k][i], id = `${k}${i}`, bl = BUS[u.bus].live, col = zcol(u.bus);
+    lineCol(id+'_l1', bl, col);
+    if (k==='gt' || k==='bess'){
+      const run = u.state>=2 && u.state<=4, trip = u.state===5;
+      lineCol(id+'_l2', (u.cb && bl) || run, col);
+      breaker(id, u.cb, bl, trip, col);
+      setS(id+'_sym', 'stroke', trip ? 'var(--serious)' : run ? 'var(--ink)' : 'var(--dead)');
+      flow(id, u.P, online(u), -1, rdt);
+      const frac = k==='gt' ? clamp(u.P/GT_RATING,0,1) : clamp(u.soc/100,0,1), C = 2*Math.PI*23;
+      setA(id+'_ring', 'stroke-dasharray', `${(frac*C).toFixed(1)} ${C.toFixed(1)}`);
+      setS(id+'_ring', 'stroke', k==='bess' && u.wrn ? (u.wrn%2===0 ? 'var(--serious)' : 'var(--warn)') : col);
+      setT(id+'_p', online(u) ? `${fmt(u.P,0)} MW` : '');
+      setT(id+'_x', trip ? 'TRIPPED' : k==='bess' ? `SOC ${fmt(u.soc,1)} %` + (u.state!==4 ? ' · ' + STATE[u.state].toLowerCase() : '') : u.state===1 ? `starting ${fmt(u.timer/ (SET.sim.Turbo),0)} s` : u.state===4 ? `sp ${fmt(u.psp,0)}` : STATE[u.state].toLowerCase());
+      if (k==='bess') setA(id+'_lvl', 'width', (24*clamp(u.soc/100,0,1)).toFixed(1));
+    } else {
+      const en = u.cb && !u.shed && bl;
+      lineCol(id+'_l2', en, col);
+      breaker(id, u.cb && !u.shed, bl, u.shed, col);
+      setS(id+'_sym', 'stroke', u.shed ? 'var(--serious)' : en ? 'var(--ink)' : 'var(--dead)');
+      flow(id, u.P, en, 1, rdt);
+      setT(id+'_p', en ? `${fmt(u.P,0)} MW` : '');
+      setT(id+'_x', u.shed ? 'SHED' : !u.cb ? 'open' : `prio ${u.prio}`);
+      if (k==='cool'){ fanAng[id] = ((fanAng[id]||0) + (en ? 240*rdt : 0)) % 360; const cx = feeders.find(f => f.k===k && f.i===i).x; setA(id+'_fan', 'transform', `rotate(${fanAng[id].toFixed(0)} ${cx} ${busY[u.bus]+80})`); }
+    }
+  });
+  // tie
+  const tl = BUS[0].live || BUS[1].live;
+  lineCol('tie_l1', BUS[0].live, zcol(0)); lineCol('tie_l2', BUS[1].live, zcol(1));
+  breaker('tie', TIE.cb, tl, false, 'var(--zA)');
+  flow('tie', TIE.flow, TIE.cb, 1, rdt);
+  setT('tie_st', TIE.cb ? 'CLOSED' : ZN[1].mode===5 ? 'SYNCING' : 'OPEN');
+  setT('tie_s1', TIE.cb ? `A → B ${fmt(TIE.flow,0)} MW` : BUS[0].live && BUS[1].live ? `df ${fmt(BUS[0].f-BUS[1].f,3)} Hz` : '');
+  setT('tie_s2', !TIE.cb && BUS[0].live && BUS[1].live ? `angle ${fmt(TIE.ang,0)}°${TIE.syncOk ? ' · in window' : ''}` : '');
+}
+const fanAng = {};
+
+/* ============================================================ trends */
+const CH = {
+  f:{t:'Frequency', u:'Hz', d:3, s:[['fA','A'],['fB','B']], span:0.1},
+  pcc:{t:'PCC import P', u:'MW', d:1, s:[['pA','A'],['pB','B'],['ptA','A target',1],['ptB','B target',1]], span:20},
+  load:{t:'Datacenter load', u:'MW', d:0, s:[['lA','A'],['lB','B']], span:40},
+  bess:{t:'BESS power', u:'MW', d:1, s:[['bA','A'],['bB','B']], span:20},
+  gt:{t:'Turbines, total', u:'MW', d:0, s:[['gA','A'],['gB','B']], span:40},
+  soc:{t:'BESS SOC', u:'%', d:1, s:[['sA','A'],['sB','B']], span:4},
+  v:{t:'Busbar voltage', u:'kV', d:1, s:[['vA','A'],['vB','B']], span:4},
+  q:{t:'PCC import Q', u:'Mvar', d:1, s:[['qA','A'],['qB','B'],['qtA','A target',1],['qtB','B target',1]], span:20},
+  rocof:{t:'ROCOF', u:'Hz/s', d:2, s:[['rA','A'],['rB','B']], span:0.2},
+};
+const charts = ['f','pcc','load','bess','gt','soc'].map(k => ({k}));
+let WIN = 300, hoverT = null, hoverChart = null;
+const COL = {A:'#1FA3A8', B:'#9273EE'};
+function buildTrends(){
+  const tr = $('#trends'); tr.innerHTML = '';
+  charts.forEach((c, n) => {
+    const d = document.createElement('div'); d.className = 'chart';
+    d.innerHTML = `<div class="chart-h"><select>${Object.entries(CH).map(([k,o]) => `<option value="${k}" ${k===c.k?'selected':''}>${o.t}</option>`).join('')}</select><span class="u"></span><span class="lg"></span></div>
+      <div class="cur"></div><canvas></canvas><div class="tip"></div>`;
+    tr.appendChild(d);
+    c.el = d; c.cv = d.querySelector('canvas'); c.tip = d.querySelector('.tip'); c.cur = d.querySelector('.cur');
+    d.querySelector('select').onchange = e => { c.k = e.target.value; legend(c); };
+    c.cv.addEventListener('mousemove', e => { const r = c.cv.getBoundingClientRect(); const x = e.clientX - r.left; if (c.sx) { hoverT = c.sx.inv(x); hoverChart = c; } drawAll(); });
+    c.cv.addEventListener('mouseleave', () => { hoverT = null; hoverChart = null; drawAll(); });
+    legend(c);
+  });
+}
+function legend(c){
+  const o = CH[c.k];
+  c.el.querySelector('.u').textContent = o.u;
+  const solid = o.s.filter(s => !s[2]), dashed = o.s.some(s => s[2]);
+  c.el.querySelector('.lg').innerHTML = solid.map(([,n]) => `<span><i style="border-color:${COL[n]}"></i>${n}</span>`).join('') + (dashed ? `<span><i class="d" style="border-color:var(--ink2)"></i>target</span>` : '');
+}
+function niceTicks(lo, hi, n){
+  const span = hi - lo, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const st = [1,2,2.5,5,10].map(x => x*mag).find(x => x >= raw) || raw;
+  const out = []; for (let v = Math.ceil(lo/st)*st; v <= hi + 1e-9; v += st) out.push(+v.toFixed(10));
+  return {ticks: out, step: st};
+}
+const mmss = t => { t = Math.max(0, t); const m = Math.floor(t/60), s = Math.floor(t%60); return `${m}:${String(s).padStart(2,'0')}`; };
+const hms = t => { const h = Math.floor(t/3600), m = Math.floor(t%3600/60), s = Math.floor(t%60); return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`; };
+function drawChart(c){
+  const o = CH[c.k], cv = c.cv, dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, Hh = cv.clientHeight; if (!W || !Hh) return;
+  if (cv.width !== Math.round(W*dpr) || cv.height !== Math.round(Hh*dpr)){ cv.width = Math.round(W*dpr); cv.height = Math.round(Hh*dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,Hh);
+  const pl = 44, pr = 8, pt = 6, pb = 18;
+  const t1 = Math.max(T, WIN), t0 = t1 - WIN;
+  const data = samples.filter(s => s.t >= t0 - 1);
+  let lo = Infinity, hi = -Infinity;
+  data.forEach(s => o.s.forEach(([k]) => { const v = s[k]; if (v != null && isFinite(v)){ lo = Math.min(lo, v); hi = Math.max(hi, v); } }));
+  if (!isFinite(lo)){ lo = 0; hi = 1; }
+  if (hi - lo < o.span){ const m = (hi+lo)/2; lo = m - o.span/2; hi = m + o.span/2; }
+  const pad = (hi-lo)*0.08; lo -= pad; hi += pad;
+  const sx = t => pl + (t - t0) / (t1 - t0) * (W - pl - pr);
+  sx.inv = x => t0 + (x - pl) / (W - pl - pr) * (t1 - t0);
+  const sy = v => pt + (hi - v) / (hi - lo) * (Hh - pt - pb);
+  c.sx = sx;
+  // grid + axis
+  g.font = '10px Inter, Segoe UI, sans-serif'; g.textBaseline = 'middle';
+  const {ticks, step} = niceTicks(lo, hi, 4);
+  const dec = step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 1 : 0;
+  ticks.forEach(v => { const y = Math.round(sy(v)) + .5; g.strokeStyle = '#283135'; g.lineWidth = 1; g.beginPath(); g.moveTo(pl, y); g.lineTo(W-pr, y); g.stroke();
+    g.fillStyle = '#7E8A8D'; g.textAlign = 'right'; g.fillText(v.toFixed(dec), pl-5, y); });
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  const xs = WIN <= 60 ? 15 : WIN <= 300 ? 60 : 180;
+  for (let t = Math.ceil(t0/xs)*xs; t <= t1; t += xs){ const x = sx(t); g.fillStyle = '#7E8A8D'; g.fillText(mmss(t), x, Hh - pb + 4); }
+  // event marks
+  marks.forEach(mk => { if (mk.t < t0) return; const x = Math.round(sx(mk.t)) + .5; g.strokeStyle = '#4A565B'; g.setLineDash([2,3]); g.beginPath(); g.moveTo(x, pt); g.lineTo(x, Hh-pb); g.stroke(); g.setLineDash([]); });
+  // series (targets first, under)
+  [...o.s].sort((a,b) => (b[2]||0) - (a[2]||0)).forEach(([k, n, dash]) => {
+    g.strokeStyle = COL[n[0]]; g.lineWidth = dash ? 1.5 : 2; g.setLineDash(dash ? [5,4] : []); g.globalAlpha = dash ? .8 : 1;
+    g.lineJoin = 'round'; g.beginPath(); let pen = false;
+    data.forEach(s => { const v = s[k]; if (v == null || !isFinite(v)){ pen = false; return; } const x = sx(s.t), y = sy(v); pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true; });
+    g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+  });
+  // current values
+  const last = samples[samples.length-1];
+  if (last) c.cur.innerHTML = o.s.filter(s => !s[2]).map(([k,n]) => `<span style="margin-right:10px">${n} <b style="color:var(--ink)">${last[k]==null?'—':fmt(last[k],o.d)}</b></span>`).join('');
+  // crosshair
+  if (hoverT != null && hoverT >= t0 && hoverT <= t1 && data.length){
+    let best = data[0]; data.forEach(s => { if (Math.abs(s.t - hoverT) < Math.abs(best.t - hoverT)) best = s; });
+    const x = Math.round(sx(best.t)) + .5;
+    g.strokeStyle = '#8A9599'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, pt); g.lineTo(x, Hh-pb); g.stroke();
+    o.s.filter(s => !s[2]).forEach(([k,n]) => { const v = best[k]; if (v == null) return; g.fillStyle = COL[n]; g.strokeStyle = '#1B2124'; g.lineWidth = 2; g.beginPath(); g.arc(sx(best.t), sy(v), 4, 0, 7); g.fill(); g.stroke(); });
+    if (hoverChart === c){
+      c.tip.style.display = 'block';
+      c.tip.innerHTML = `<div style="color:var(--ink2);margin-bottom:2px">t = ${mmss(best.t)}</div>` + o.s.map(([k,n,dash]) => `<div><span class="s" style="background:${COL[n[0]]};${dash?'opacity:.5':''}"></span>${n} <b>${best[k]==null?'—':fmt(best[k],o.d)}</b> ${o.u}</div>`).join('');
+      const tw = c.tip.offsetWidth; let left = x + 12 + 0; if (left + tw > c.el.clientWidth) left = x - tw - 12;
+      c.tip.style.left = left + 'px'; c.tip.style.top = '40px';
+    }
+  } else c.tip.style.display = 'none';
+  if (hoverChart !== c) c.tip.style.display = 'none';
+}
+function drawAll(){ charts.forEach(drawChart); }
+$('#trendbar').onclick = e => { const b = e.target.closest('button'); if (!b) return; WIN = +b.dataset.w; document.querySelectorAll('#trendbar button').forEach(x => x.classList.toggle('on', x===b)); drawAll(); };
+
+/* ============================================================ header + loop */
+function health(){
+  if (unack > 0 || ZN.some(z => z.alm) || FLS.triggered || PCC.some(p => p.Overload)) return 3;
+  if (BESS.some(b => b.wrn) || ZN.some((z,i) => !(i===1 && TIE.cb) && !z.n1) || PCC.some(p => !p.gridLive)) return 2;
+  return 1;
+}
+function renderHeader(){
+  setT('hTime', hms(T)); setT('hHb', String(HB));
+  $('#hScn').textContent = SCN.run ? `#${SCN.run.n} · step ${SCN.step+1}` : TEST.run ? `test ${TEST.step}/24` : 'idle';
+  const h = health(), el = $('#hHealth');
+  el.className = 'hchip h' + h; el.textContent = ['','HEALTH OK','WARNING','ALARM'][h];
+  const ab = $('#alarmbar'), last = events.find(e => e.sev==='alarm' && !e.ack);
+  ab.classList.toggle('on', !!last); if (last) $('#alarmtxt').textContent = `${hms(last.t)}  ${last.txt}` + (unack > 1 ? `  (+${unack-1} more)` : '');
+  const c = $('#evcnt'); c.style.display = unack ? '' : 'none'; c.textContent = unack;
+}
+$('#hEnable').onchange = e => { LIVE ? ctl('GAPC13.Enable', e.target.checked) : (SET.ems.enable = e.target.checked); log('cmd', `GAPC13.Enable := ${e.target.checked}`); };
+$('#hRefs').onchange = e => document.body.classList.toggle('showrefs', e.target.checked);
+
+let last = performance.now(), chartAcc = 0;
+function frame(){
+  const now = performance.now(), rdt = Math.min(0.25, (now - last)/1000); last = now;
+  const speed = +$('#hSpeed').value;
+  const dt = 0.05, n = Math.round(rdt * speed / dt);
+  if (LIVE) T += rdt; else for (let i=0; i<n; i++) step(dt);
+  renderSLD(speed ? rdt : 0);
+  binds.forEach(b => { if (b.el.isConnected) b.fn(b.el); });
+  renderHeader();
+  if (evDirty && $('#p-ev').classList.contains('on')) renderEvents();
+  chartAcc += rdt; if (chartAcc > 0.25){ chartAcc = 0; drawAll(); }
+  requestAnimationFrame(frame);
+}
+
+/* ============================================================ live mode: values in, controls out */
+function liveApply(){
+  const v = k => LV[k], S = 'SIMGAPC1.';
+  GT.forEach(u => { const L = u.ln + '.';
+    Object.assign(u, {state:v(L+'State'), cb:v(L+'CBClosed'), P:v(L+'PMeas'), Q:v(L+'QMeas'), psp:v(L+'PSp'), qsp:v(L+'QSp'),
+      bp:v(L+'Basepoint'), rsvUp:v(L+'SpinRsvUp'), rsvDw:v(L+'SpinRsvDw'), timer:NaN}); });
+  BESS.forEach((u, j) => { const L = u.ln + '.';
+    Object.assign(u, {state:v(L+'State'), cb:v(L+'CBClosed'), P:v(L+'PMeas'), Q:v(L+'QMeas'), psp:v(L+'PSp'), qsp:v(L+'QSp'),
+      soc:v(L+'SOC'), rsvUp:v(L+'SpinRsvUp'), rsvDw:v(L+'SpinRsvDw'), wrn:v(`GAPC16.WrnType${j+1}`) || 0, base:v(`GAPC16.UpdBase${j+1}`), timer:NaN}); });
+  [...IT, ...COOL].forEach(l => { const L = l.ln + '.';
+    Object.assign(l, {cb:v(L+'CBClosed'), shed:v(L+'Shed'), P:v(L+'PMeas'), Q:v(L+'QMeas'), prio:v(L+'Priority')}); });
+  PCC.forEach((p, i) => { const L = p.ln + '.';
+    Object.assign(p, {cb:v(L+'CBClosed'), gridLive:v(L+'GridLive'), P:v(L+'PMeas'), Q:v(L+'QMeas'), Pm:v(L+'PMeas'),
+      PtSet:v(L+'PTarget'), Pt:v(L+'PTarget'), QtSet:v(L+'QTarget'), qmode:v(L+'QMode'), pf:v(L+'PFTarget'),
+      qvVref:v(L+'QVVref'), qvSlope:v(L+'QVSlope'), qvDb:v(L+'QVDeadband'), qvMax:v(L+'QVMax'), qtAct:v(L+'QTargetAct'), Qt:v(L+'QTargetAct'),
+      fg:v(L+'GridHz'), vg:v(L+'GridV'), dHz:v(L+'DHz'), dV:v(L+'DV'), ang:v(L+'DAng'), syncOk:v(L+'SyncOk'), Overload:v(L+'Overload'),
+      hzOffSet:v(S+'GridHzOff'+ZL[i]), vOffSet:v(S+'GridVOff'+ZL[i])}); });
+  BUS.forEach((b, i) => Object.assign(b, {f:v(`BUSMMXU${i+1}.Hz`), V:v(`BUSMMXU${i+1}.PPV`), rocof:v(`BUSGAPC${i+1}.ROCOF`), live:v(`BUSGAPC${i+1}.Live`)}));
+  Object.assign(TIE, {cb:v('TIEGAPC1.CBClosed'), dHz:v('TIEGAPC1.DHz'), dV:v('TIEGAPC1.DV'), ang:v('TIEGAPC1.DAng'), syncOk:v('TIEGAPC1.SyncOk')});
+  const sumB = arr => arr.filter(x => x.bus === 1).reduce((a, x) => a + (x.P || 0), 0);
+  TIE.flow = TIE.cb ? sumB([...IT, ...COOL]) - sumB([...GT, ...BESS]) - (PCC[1].cb ? PCC[1].P : 0) : 0;
+  ZN.forEach((z, i) => { const M = `MODEGAPC${i+1}.`;
+    Object.assign(z, {mode:v(M+'Mode'), lomDet:v(M+'LoMDet'), alm:v(M+'Alm'), gen:v(M+'TotPGen'), load:v(M+'TotPLoad'),
+      reserveUp:v(M+'ReserveUp'), reserveDw:v(M+'ReserveDw'), n1:v(M+'N1Ok'), corr:v(M+'CorrActive'), islOk:v(M+'IslandOk'), f:BUS[i].f}); });
+  Object.assign(FLS, {triggered:v('GAPC17.Triggered'), actuation:v('GAPC17.Actuation'), adequacy:v('GAPC17.Adequacy'),
+    source:v('GAPC17.Source'), nShed:v('GAPC17.NShed'), shed:v('GAPC17.Shed'), remaining:v('GAPC17.Remaining')});
+  [['apfc','GAPC14'],['rpvc','GAPC15'],['socm','GAPC16'],['fls','GAPC17'],['trans','GAPC18']].forEach(([o, ln]) =>
+    Object.keys(SET[o]).forEach(k => { const x = v(`${ln}.${k === 'enable' ? 'Enable' : k}`); if (x !== undefined && x !== null) SET[o][k] = x; }));
+  SET.ems.enable = v('GAPC13.Enable'); $('#hEnable').checked = !!SET.ems.enable;
+  Object.assign(SET.sim, {LoadVar:v(S+'LoadVar'), Pulse:[v(S+'PulseA'), v(S+'PulseB')], PulsePct:v(S+'PulsePct'), PulsePeriod:v(S+'PulsePeriod'),
+    MeasTau:v(S+'MeasTau'), CmdDelay:v(S+'CmdDelay'), Turbo:v(S+'Turbo'), LoadStep:[v(S+'LoadStepA'), v(S+'LoadStepB')]});
+  HB = v('GAPC13.Heartbeat');
+  const st = v(S+'ScnStep');
+  SCN.run = st > 0 ? (SCENARIOS.find(x => x.n === v(S+'Scenario')) || null) : null; SCN.step = Math.max(0, st - 1);
+  Object.assign(TEST, {step:v(S+'TestStep'), passed:v(S+'TestPassed'), failed:v(S+'TestFailed'), run:v(S+'TestStep') > 0});
+  liveEvents();
+}
+function liveEvents(){
+  const now = {modes:ZN.map(z => z.mode), lom:ZN.map(z => z.lomDet), alm:ZN.map(z => z.alm), units:[...GT, ...BESS].map(u => u.state),
+    pcc:PCC.map(p => p.cb), grid:PCC.map(p => p.gridLive), tie:TIE.cb, fls:FLS.triggered, shed:[...IT, ...COOL].map(l => l.shed), test:TEST.run};
+  const P = LVprev; LVprev = now;
+  if (!P) return;
+  now.modes.forEach((m, z) => { if (m !== P.modes[z] && !(z === 1 && m === 6 && P.modes[z] === 6))
+    log('info', `Zone ${ZL[z]}: ${MODES[P.modes[z]] || P.modes[z]} → ${MODES[m] || m}`, true); });
+  now.lom.forEach((x, z) => { if (x && !P.lom[z]) log('alarm', `Zone ${ZL[z]}: loss of mains detected, PCC opened`, true); });
+  now.alm.forEach((x, z) => { if (x && !P.alm[z]) log('alarm', `Zone ${ZL[z]}: transition failed or timed out`, true); });
+  [...GT, ...BESS].forEach((u, k) => { const a = P.units[k], b = now.units[k]; if (a === b) return;
+    if (b === 5) log('alarm', `${u.name} tripped`, true); else log('info', `${u.name}: ${STATE[a]} → ${STATE[b]}`); });
+  now.pcc.forEach((x, p) => { if (x !== P.pcc[p]) log('info', `PCC ${ZL[p]} ${x ? 'closed' : 'opened'}`, true); });
+  now.grid.forEach((x, p) => { if (x !== P.grid[p]) log(x ? 'info' : 'warn', `Utility ${ZL[p]} ${x ? 'back' : 'dead'}`, true); });
+  if (now.tie !== P.tie) log('info', `Bus tie ${now.tie ? 'closed' : 'opened'}`, true);
+  if (now.fls && !P.fls) log('alarm', `FLS triggered: ${['—','turbine trip','BESS trip','loss of PCC import','under-frequency'][FLS.source] || FLS.source}, ${fmt(FLS.shed,0)} MW shed`, true);
+  [...IT, ...COOL].forEach((l, k) => { if (now.shed[k] && !P.shed[k]) log('warn', `${l.name} shed by FLS (${fmt(l.P,0)} MW)`); });
+  if (now.test !== P.test) log('info', now.test ? 'Validation run started' : `Validation run finished: ${TEST.passed} passed, ${TEST.failed} failed`, true);
+}
+function liveInstall(){
+  const C = (r, v) => ctl(r, v);
+  unitCmd = (u, what) => ({start:() => C(u.ln+'.Start', true), stop:() => C(u.ln+'.Stop', true), close:() => C(u.ln+'.CB', true),
+    open:() => C(u.ln+'.CB', false), trip:() => C(u.ln+'.SimTrip', true)}[what] || (() => {}))();
+  islandReq = z => C(`MODEGAPC${z+1}.IslandReq`, true);
+  resyncReq = z => C(`MODEGAPC${z+1}.ResyncReq`, true);
+  pccOpen = p => C(`PCCGAPC${p+1}.CB`, false);
+  tieClose = () => C('TIEGAPC1.CB', true);
+  tieOpen = () => C('TIEGAPC1.CB', false);
+  setLoM = (p, lost) => C('SIMGAPC1.LoM' + ZL[p], lost);
+  flsReset = () => C('GAPC17.Reset', true);
+  loadCB = (l, close) => C(l.ln + '.CB', close);
+  applyPreset = n => { if (n) { C('SIMGAPC1.Preset', n); C('SIMGAPC1.PresetApply', true); } else C('SIMGAPC1.Reset', true); };
+  runScenario = n => { C('SIMGAPC1.Scenario', n); C('SIMGAPC1.ScnRun', true); };
+  testRun = () => C('SIMGAPC1.TestRun', true);
+  headroomUp = u => u.rsvUp || 0;
+  headroomDw = u => u.rsvDw || 0;
+  health = () => !LVok ? 3 : (v => v >= 1 && v <= 3 ? v : 1)(LV['GAPC13.Health']);
+  const sp = $('#hSpeed'); if (sp) sp.closest('label').style.display = 'none';
+  const hc = $('#hConn');
+  setInterval(() => { hc.textContent = LVok ? `LIVE · ${location.host} · 61850 poll ${LVms} ms` : `NO DATA · ${LVerr || 'connecting'}`;
+    hc.style.color = LVok ? 'var(--muted)' : 'var(--serious)'; }, 500);
+  liveConnect();
+}
+
+resetAll(false);
+buildSLD();
+buildPanels();
+buildTrends();
+if (LIVE){ liveInstall(); log('info', 'HMI started, connecting to the 61850 server through the gateway', false); }
+else log('info', 'HMI started offline (file): simulated values, site in default state', false);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

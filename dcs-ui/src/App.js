@@ -306,6 +306,7 @@ import {
 import { connectLiveRtds, stopLiveRtdsApi } from './utils/rtdsLiveClient';
 import { showRtdsLiveError } from './utils/rtdsLiveErrors';
 import DataCenterConfigurator from './configurator/DataCenterConfigurator';
+import UsStateHeatmap from './usHeatmap/UsStateHeatmap';
 import { applyWacoLoadTierHandoff } from './configurator/dataVis/api/dataVisLoadMw';
 import { applyMartinStudyHandoff } from './configurator/utils/conf_martinStudy';
 import { applyExploreSyncHandoff } from './configurator/dataVis/utils/dataVisConfiguratorSync';
@@ -1292,6 +1293,7 @@ function App() {
   const initialConfigurator = resolveConfiguratorFromUrl();
   const [configuratorOpen, setConfiguratorOpen] = useState(initialConfigurator.open);
   const [configuratorMode, setConfiguratorMode] = useState(initialConfigurator.mode);
+  const [usHeatmapOpen, setUsHeatmapOpen] = useState(false);
   /** Bumped on Ideum submit so wall display remounts and refetches cluster session. */
   const [configuratorWallMountKey, setConfiguratorWallMountKey] = useState(0);
   // After ?design=&sim= opens the catalog design, we run the scenario (and optional named preset) in a second effect.
@@ -7068,6 +7070,12 @@ function App() {
     setConfiguratorOpen(true);
   }, []);
 
+  const handleOpenUsHeatmap = useCallback(() => {
+    setShowDialog(false);
+    setDialogMode(null);
+    setUsHeatmapOpen(true);
+  }, []);
+
   const handleOpenCloneGraphsDialog = () => {
     if (!designApiPath || !csvStatus?.use_design_dir) {
       alert('Load a design from disk first.');
@@ -10663,6 +10671,12 @@ function App() {
       </div>
     ) : null;
 
+  const usHeatmapLayer = usHeatmapOpen ? (
+    <div className="app-container app-container--us-heatmap">
+      <UsStateHeatmap onClose={() => setUsHeatmapOpen(false)} />
+    </div>
+  ) : null;
+
   if (isDataCenter) {
     return (
       <FontScaleProvider
@@ -10688,6 +10702,7 @@ function App() {
             onSave={handleConfigurationSaved}
             onLoad={handleConfigurationLoaded}
             onOpenConfigurator={handleOpenConfigurator}
+            onOpenUsHeatmap={handleOpenUsHeatmap}
             onCloneGraphsFromDesign={handleCloneGraphsFromDesign}
             destinationDesignDir={designApiPath}
             getCurrentConfiguration={getCurrentConfiguration}
@@ -10706,6 +10721,7 @@ function App() {
           </div>
         )}
         {configuratorWallLayer}
+        {usHeatmapLayer}
       </FontScaleProvider>
     );
   }
@@ -10739,6 +10755,7 @@ function App() {
             onSave={handleConfigurationSaved}
             onLoad={handleConfigurationLoaded}
             onOpenConfigurator={handleOpenConfigurator}
+            onOpenUsHeatmap={handleOpenUsHeatmap}
             onCloneGraphsFromDesign={handleCloneGraphsFromDesign}
             destinationDesignDir={designApiPath}
             getCurrentConfiguration={getCurrentConfiguration}
@@ -10757,6 +10774,7 @@ function App() {
           </div>
         )}
         {configuratorWallLayer}
+        {usHeatmapLayer}
       </FontScaleProvider>
     );
   }
@@ -10785,6 +10803,7 @@ function App() {
             onSave={handleConfigurationSaved}
             onLoad={handleConfigurationLoaded}
             onOpenConfigurator={handleOpenConfigurator}
+            onOpenUsHeatmap={handleOpenUsHeatmap}
             onCloneGraphsFromDesign={handleCloneGraphsFromDesign}
             destinationDesignDir={designApiPath}
             getCurrentConfiguration={getCurrentConfiguration}
@@ -10802,6 +10821,7 @@ function App() {
             </div>
           </div>
         )}
+        {usHeatmapLayer}
       </FontScaleProvider>
     );
   }
@@ -10903,6 +10923,7 @@ function App() {
             onSave={handleConfigurationSaved}
             onLoad={handleConfigurationLoaded}
             onOpenConfigurator={handleOpenConfigurator}
+            onOpenUsHeatmap={handleOpenUsHeatmap}
             onCloneGraphsFromDesign={handleCloneGraphsFromDesign}
             destinationDesignDir={designApiPath}
             getCurrentConfiguration={getCurrentConfiguration}
@@ -10921,6 +10942,7 @@ function App() {
           </div>
         )}
         {configuratorWallLayer}
+        {usHeatmapLayer}
       </FontScaleProvider>
     );
   }
@@ -10946,6 +10968,7 @@ function App() {
             onSave={handleConfigurationSaved}
             onLoad={handleConfigurationLoaded}
             onOpenConfigurator={handleOpenConfigurator}
+            onOpenUsHeatmap={handleOpenUsHeatmap}
             onCloneGraphsFromDesign={handleCloneGraphsFromDesign}
             destinationDesignDir={designApiPath}
             getCurrentConfiguration={getCurrentConfiguration}
@@ -10964,6 +10987,7 @@ function App() {
           </div>
         )}
         {configuratorWallLayer}
+        {usHeatmapLayer}
       </FontScaleProvider>
     );
   }
@@ -11076,6 +11100,7 @@ function App() {
         </div>
       ) : null}
       {configuratorWallLayer}
+      {usHeatmapLayer}
       {!showConfigurator || effectiveConfiguratorMode === 'wall' ? (
       <div className="app-main">
         {viewMode === 'designer' && !ideumKioskMode && (
@@ -11221,6 +11246,7 @@ function App() {
           onSave={handleConfigurationSaved}
           onLoad={handleConfigurationLoaded}
           onOpenConfigurator={handleOpenConfigurator}
+          onOpenUsHeatmap={handleOpenUsHeatmap}
           onCloneGraphsFromDesign={handleCloneGraphsFromDesign}
           destinationDesignDir={designApiPath}
           getCurrentConfiguration={getCurrentConfiguration}
