@@ -7,11 +7,21 @@ const BACKEND_PORT = '5000';
 /** Maingear Docker backend on cluster Ethernet (Ideum fallback when role not loaded yet). */
 export const MAINGEAR_CLUSTER_BACKEND = 'http://192.168.50.1:5000';
 
-/** Two browser tabs on one laptop (localhost UI + local backend). */
+/** Physical Maingear/Ideum Ethernet. Those hosts keep real cluster roles. */
+const CLUSTER_LAN_PREFIX = '192.168.50.';
+
+/**
+ * Laptop-style session: kiosk clicks open a wall tab in this browser.
+ * True for localhost and for any host that is not the cluster LAN (including a
+ * cloud IP). The new tab is opened by the browser, so it appears on the
+ * client machine even when the server is remote.
+ */
 export function isLocalClusterDev() {
   if (typeof window === 'undefined') return false;
   const hostname = window.location.hostname;
-  return hostname === 'localhost' || hostname === '127.0.0.1';
+  if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]') return true;
+  if (hostname.startsWith(CLUSTER_LAN_PREFIX)) return false;
+  return true;
 }
 
 /**
