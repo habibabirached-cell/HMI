@@ -169,24 +169,6 @@ export default function TestReferenceArchitectureSubmenu({
                 >
                   Reset Server
                 </button>
-                <button
-                  type="button"
-                  className="ideum08-ref200__sim-toggle-btn"
-                  disabled={running && rscad.busy}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (running && rscad.busy) return;
-                    void sendRscadLmOnly().then((result) => {
-                      if (result?.ok) {
-                        setMvupsOn(true);
-                        setLoadMode('baseload');
-                      }
-                    });
-                  }}
-                >
-                  LM Only
-                </button>
               </div>
               <div className="ideum08-test-ref-arch__rscad-actions" aria-label="RSCAD simulation">
                 <button
@@ -294,39 +276,62 @@ export default function TestReferenceArchitectureSubmenu({
                   Remove BESS
                 </button>
               </div>
-              <SubmenuModelTile
-                zoom={zoom}
-                className="ideum07-ref200__tile--tall"
-                label="Add MVUPS"
-                previewImageUrl={IDEUM08_NAV_IMAGE_URLS.ref200Mvups}
-                previewImageAlt="Medium-voltage UPS skid"
-                pressState={mvupsOn ? 'on' : 'off'}
-                onPress={() => {
-                  if (running && rscad.busy) return;
-                  const prevBess = bessOn;
-                  const prevMvups = mvupsOn;
-                  const clearsBess = RSCAD_USE_OLD_SCENARIO;
-                  setMvupsOn(true);
-                  if (clearsBess) setBessOn(false);
-                  void (async () => {
-                    try {
-                      if (onIdeumCommand) {
-                        await onIdeumCommand(REF200_IDEUM_COMMANDS.addMvups);
-                      }
-                      const result = await sendRscadAddMvups();
-                      if (!result.ok) {
+              <div className="ideum08-test-ref-arch__add-bess-row">
+                <SubmenuModelTile
+                  zoom={zoom}
+                  className="ideum07-ref200__tile--tall"
+                  label="Add MVUPS"
+                  previewImageUrl={IDEUM08_NAV_IMAGE_URLS.ref200Mvups}
+                  previewImageAlt="Medium-voltage UPS skid"
+                  pressState={mvupsOn ? 'on' : 'off'}
+                  onPress={() => {
+                    if (running && rscad.busy) return;
+                    const prevBess = bessOn;
+                    const prevMvups = mvupsOn;
+                    const clearsBess = RSCAD_USE_OLD_SCENARIO;
+                    setMvupsOn(true);
+                    if (clearsBess) setBessOn(false);
+                    void (async () => {
+                      try {
+                        if (onIdeumCommand) {
+                          await onIdeumCommand(REF200_IDEUM_COMMANDS.addMvups);
+                        }
+                        const result = await sendRscadAddMvups();
+                        if (!result.ok) {
+                          if (clearsBess) setBessOn(prevBess);
+                          setMvupsOn(prevMvups);
+                          return;
+                        }
+                        setLoadMode('ai');
+                      } catch {
                         if (clearsBess) setBessOn(prevBess);
+                        setMvupsOn(prevMvups);
+                      }
+                    })();
+                  }}
+                />
+                <button
+                  type="button"
+                  className="ideum08-ref200__sim-toggle-btn ideum08-test-ref-arch__remove-bess"
+                  disabled={running && rscad.busy}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (running && rscad.busy) return;
+                    const prevMvups = mvupsOn;
+                    setMvupsOn(false);
+                    void sendRscadLmOnly().then((result) => {
+                      if (!result?.ok) {
                         setMvupsOn(prevMvups);
                         return;
                       }
-                      setLoadMode('ai');
-                    } catch {
-                      if (clearsBess) setBessOn(prevBess);
-                      setMvupsOn(prevMvups);
-                    }
-                  })();
-                }}
-              />
+                      setLoadMode('baseload');
+                    });
+                  }}
+                >
+                  Baseline
+                </button>
+              </div>
               <SubmenuModelTile
                 zoom={zoom}
                 className="ideum07-ref200__tile--tall"

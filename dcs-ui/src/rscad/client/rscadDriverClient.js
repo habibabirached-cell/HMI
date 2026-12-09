@@ -499,7 +499,7 @@ export function sendRscadAddMvups() {
 export function sendRscadLmOnly() {
   const config = activeScenario().lmOnly;
   if (!config) return Promise.resolve({ ...snapshot(), ok: false });
-  return sendRunningConfig(config, 'LM ONLY');
+  return sendRunningConfig(config, 'BASELINE');
 }
 
 /** EMS Control on: connect_EMS_message (SW99 = 1). */
