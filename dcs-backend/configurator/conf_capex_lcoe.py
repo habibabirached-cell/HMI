@@ -1,6 +1,6 @@
 """Scale Martin project LCOE when the user changes installed CAPEX or gas price.
 
-200 MW (Texas and Wisconsin) uses Charu's 200 MW factors: solar / 1,600,
+200 MW (Texas, Wisconsin, and Minnesota) uses Charu's 200 MW factors: solar / 1,600,
 wind / 2,000, LM2500 / 3,000, battery / 238, gas / 3.50. Heavy-duty CAPEX
 is not used. The 7HA gas price is copied into the LM2500 gas variable, and
 that variable scales LM2500 fuel.
@@ -46,6 +46,7 @@ TX_GW_AERO_CAPEX_DEFAULT = 2500.0  # $/kW
 
 MARTIN_STUDY_WACO = "waco"
 MARTIN_STUDY_BADGER = "badger_hollow_creek"
+MARTIN_STUDY_GARVIN = "garvin_mn"
 
 _HA_MW = 384.0
 _LM_MW = 32.0
@@ -213,7 +214,7 @@ def _load_tier(load_mw: object) -> int | None:
 
 
 def _normalize_study(martin_study: object) -> str | None:
-    if martin_study in (MARTIN_STUDY_WACO, MARTIN_STUDY_BADGER):
+    if martin_study in (MARTIN_STUDY_WACO, MARTIN_STUDY_BADGER, MARTIN_STUDY_GARVIN):
         return str(martin_study)
     return None
 
@@ -548,8 +549,8 @@ def apply_capex_fuel_lcoe(
 
     The cached study frame is not modified.
     """
-    tier = _load_tier(load_mw)
     study = _normalize_study(martin_study)
+    tier = 200 if study == MARTIN_STUDY_GARVIN else _load_tier(load_mw)
     if not isinstance(technology_capex, dict):
         return df, {"applied": False, "reason": "no-capex"}
 

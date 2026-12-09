@@ -2504,6 +2504,12 @@
   transform: translateY(2px);
 }
 
+.conf-ideum-hub-load-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .conf-ideum-hub-load-header {
   display: flex;
   align-items: center;

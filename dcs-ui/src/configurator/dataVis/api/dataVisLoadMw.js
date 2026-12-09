@@ -4,6 +4,7 @@ import {
 } from '../../utils/conf_wacoLoadTier';
 import {
   MARTIN_STUDY_BADGER,
+  MARTIN_STUDY_GARVIN,
   effectiveMartinStudy,
   martinStudyForStateId,
   normalizeMartinStudy,
@@ -50,6 +51,7 @@ export function readDataVisLoadMwTier() {
 
 /** Tier on every dataVis / preload call. Wisconsin with no button yet stays on 200 MW. */
 export function effectiveDataVisLoadMwTier(stateId) {
+  if (effectiveMartinStudy(stateId) === MARTIN_STUDY_GARVIN) return 200;
   const persisted = readPersistedWacoLoadTier();
   if (persisted != null) return persisted;
   if (effectiveMartinStudy(stateId) === MARTIN_STUDY_BADGER) return 200;
@@ -96,10 +98,13 @@ export function inputsWithEffectiveWacoLoadTier(inputs) {
   const stateId = inputs.stateId || stateIdForMartinStudy(readPersistedMartinStudy());
   const martinStudy = martinStudyForStateId(stateId);
   const requested = normalizeWacoLoadTier(inputs.loadMW);
+  const loadMW = martinStudy === MARTIN_STUDY_GARVIN
+    ? 200
+    : (requested ?? effectiveDataVisLoadMwTier(stateId));
   return {
     ...inputs,
     stateId,
-    loadMW: requested ?? effectiveDataVisLoadMwTier(stateId),
+    loadMW,
     martinStudy,
   };
 }

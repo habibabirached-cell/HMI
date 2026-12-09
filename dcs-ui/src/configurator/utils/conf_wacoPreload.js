@@ -101,7 +101,7 @@ async function postPreloadForTier(tier, machineRole, stateId) {
  * @param machineRole pass `null` to skip machine-role fetch (load buttons).
  */
 function resolvePreloadStateId(stateId) {
-  if (stateId === 'wisconsin' || stateId === 'texas') return stateId;
+  if (stateId === 'wisconsin' || stateId === 'texas' || stateId === 'minnesota') return stateId;
   return stateIdForMartinStudy(readPersistedMartinStudy());
 }
 

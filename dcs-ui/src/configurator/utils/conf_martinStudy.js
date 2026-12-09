@@ -1,7 +1,8 @@
-/** Martin DOE study workbook selection (Waco vs Badger Hollow Creek). */
+/** Martin DOE study workbook selection (Waco, Badger Hollow Creek, Garvin). */
 
 export const MARTIN_STUDY_WACO = 'waco';
 export const MARTIN_STUDY_BADGER = 'badger_hollow_creek';
+export const MARTIN_STUDY_GARVIN = 'garvin_mn';
 
 export const DATAVIS_MARTIN_STUDY_STORAGE_KEY = 'dcs.dataVis.martinStudy';
 export const DATAVIS_MARTIN_STUDY_EPOCH_KEY = 'dcs.dataVis.martinStudyEpoch';
@@ -9,16 +10,22 @@ export const DATAVIS_MARTIN_STUDY_EPOCH_KEY = 'dcs.dataVis.martinStudyEpoch';
 export const MARTIN_STUDY_CHANGED_EVENT = 'dcs:martin-study-changed';
 
 export function martinStudyForStateId(stateId) {
-  return stateId === 'wisconsin' ? MARTIN_STUDY_BADGER : MARTIN_STUDY_WACO;
+  if (stateId === 'wisconsin') return MARTIN_STUDY_BADGER;
+  if (stateId === 'minnesota') return MARTIN_STUDY_GARVIN;
+  return MARTIN_STUDY_WACO;
 }
 
 /** Configurator location dropdown id for a Martin study workbook. */
 export function stateIdForMartinStudy(study) {
-  return study === MARTIN_STUDY_BADGER ? 'wisconsin' : 'texas';
+  if (study === MARTIN_STUDY_BADGER) return 'wisconsin';
+  if (study === MARTIN_STUDY_GARVIN) return 'minnesota';
+  return 'texas';
 }
 
 export function normalizeMartinStudy(raw) {
-  if (raw === MARTIN_STUDY_BADGER || raw === MARTIN_STUDY_WACO) return raw;
+  if (raw === MARTIN_STUDY_BADGER || raw === MARTIN_STUDY_WACO || raw === MARTIN_STUDY_GARVIN) {
+    return raw;
+  }
   return null;
 }
 
@@ -66,7 +73,7 @@ export function readPersistedMartinStudy() {
 }
 
 export function effectiveMartinStudy(stateId) {
-  if (stateId === 'wisconsin' || stateId === 'texas') {
+  if (stateId === 'wisconsin' || stateId === 'texas' || stateId === 'minnesota') {
     return martinStudyForStateId(stateId);
   }
   return readPersistedMartinStudy() ?? MARTIN_STUDY_WACO;

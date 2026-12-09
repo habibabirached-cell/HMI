@@ -8,8 +8,11 @@ from configurator.dataVis.dataset_mode import filter_load_compliance_clean
 from configurator.dataVis.loader import read_martin_excel_dataframe
 from configurator.dataVis.paths import (
     DATAVIS_WACO_SHEET,
+    GARVIN_SHEET,
     badger_clean_csv_path,
     badger_workbook_path,
+    garvin_clean_csv_path,
+    garvin_workbook_path,
     waco_clean_csv_path,
     waco_workbook_path,
     waco_workbook_sheet,
@@ -45,3 +48,12 @@ def export_waco_tier(tier: int) -> tuple[Path, int, int]:
 
 def export_badger_hollow_creek(load_mw: int = 200) -> tuple[Path, int, int]:
     return export_clean_csv(badger_workbook_path(load_mw), badger_clean_csv_path(load_mw))
+
+
+def export_garvin_mn() -> tuple[Path, int, int]:
+    """Garvin 200 MW rows live on ``200MW Plant data``, not the ``data`` sheet."""
+    return export_clean_csv(
+        garvin_workbook_path(),
+        garvin_clean_csv_path(),
+        sheet_name=GARVIN_SHEET,
+    )

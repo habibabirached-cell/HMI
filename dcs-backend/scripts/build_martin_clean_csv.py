@@ -14,11 +14,17 @@ from configurator.dataVis.dataset_mode import (
     CLEAN_MIN_LOAD_COMPLIANCE,
     LOAD_COMPLIANCE_COL,
 )
-from configurator.dataVis.export_clean_csv import export_badger_hollow_creek, export_waco_tier
+from configurator.dataVis.export_clean_csv import (
+    export_badger_hollow_creek,
+    export_garvin_mn,
+    export_waco_tier,
+)
 from configurator.dataVis.paths import (
     BADGER_WORKBOOK_BY_LOAD_MW,
+    GARVIN_WORKBOOK_FILENAME,
     WACO_WORKBOOK_BY_LOAD_MW,
     badger_workbook_path,
+    garvin_workbook_path,
     waco_workbook_path,
 )
 
@@ -32,6 +38,13 @@ def _summary_line(source_name: str, out: Path, full_rows: int, clean_rows: int) 
 
 def main() -> None:
     summaries: list[str] = []
+
+    garvin = garvin_workbook_path()
+    if garvin.is_file():
+        out, full_rows, clean_rows = export_garvin_mn()
+        summaries.append(_summary_line(GARVIN_WORKBOOK_FILENAME, out, full_rows, clean_rows))
+    else:
+        summaries.append(f"Skipped Garvin 200 MW ({garvin.name} not present)")
 
     out, full_rows, clean_rows = export_waco_tier(200)
     summaries.append(

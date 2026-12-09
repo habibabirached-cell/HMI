@@ -37,12 +37,10 @@ from configurator.dataVis.loader import (
 from configurator.dataVis.paths import (
     DATAVIS_WACO_SHEET,
     MARTIN_STUDY_BADGER,
+    MARTIN_STUDY_GARVIN,
     MARTIN_STUDIES,
-    badger_dataset_source,
-    scenario_context_for_badger,
-    scenario_context_for_load,
-    waco_dataset_source,
-    waco_workbook_path,
+    dataset_source_for_study,
+    scenario_context_for_study,
 )
 from configurator.dataVis.quality import run_quality_checks
 
@@ -69,10 +67,7 @@ def _records(df: pd.DataFrame) -> list[dict[str, Any]]:
 
 
 def _active_dataset_source() -> dict[str, str]:
-    load_mw = get_active_waco_load_mw()
-    if get_active_martin_study() == MARTIN_STUDY_BADGER:
-        return badger_dataset_source(load_mw)
-    return waco_dataset_source(load_mw)
+    return dataset_source_for_study(get_active_martin_study(), get_active_waco_load_mw())
 
 
 def get_health() -> dict[str, Any]:
@@ -124,7 +119,9 @@ def ensure_martin_dataset(
         study = martin_study
     else:
         study = prev_study
-    if load_mw is None:
+    if study == MARTIN_STUDY_GARVIN:
+        tier = 200
+    elif load_mw is None:
         switching_to_badger = study == MARTIN_STUDY_BADGER and prev_study != study
         tier = 200 if switching_to_badger else get_active_waco_load_mw()
     else:
@@ -167,12 +164,8 @@ def get_meta(requested_load_mw: int | None = None, martin_study: str | None = No
     )
     stats = _column_stats_for_dataframe(df)
     active = active_mw
-    if study == MARTIN_STUDY_BADGER:
-        scenario = scenario_context_for_badger(active)
-        source = badger_dataset_source(active)
-    else:
-        scenario = scenario_context_for_load(active)
-        source = waco_dataset_source(active)
+    scenario = scenario_context_for_study(study, active)
+    source = dataset_source_for_study(study, active)
 
     return {
         "scenario": scenario,

@@ -30,10 +30,10 @@ from configurator.dataVis.loader import (
 )
 from configurator.dataVis.paths import (
     MARTIN_STUDY_BADGER,
+    MARTIN_STUDY_GARVIN,
     MARTIN_STUDIES,
-    badger_dataset_source,
+    dataset_source_for_study,
     martin_study_from_state_id,
-    waco_dataset_source,
 )
 from configurator.dataVis.router import router as datavis_router
 
@@ -151,7 +151,7 @@ def _preload_martin_workbook(
 ) -> dict:
     token = begin_martin_csv_load()
     study = _resolve_martin_study(martin_study, state_id)
-    tier = _waco_tier_from_load_mw(load_mw)
+    tier = 200 if study == MARTIN_STUDY_GARVIN else _waco_tier_from_load_mw(load_mw)
     if tier is None:
         raise ValueError("loadMW must be 200 or 1000")
     df = load_martin_dataframe(
@@ -160,7 +160,7 @@ def _preload_martin_workbook(
         force_reload=True,
         generation=token,
     )
-    source = badger_dataset_source(tier) if study == MARTIN_STUDY_BADGER else waco_dataset_source(tier)
+    source = dataset_source_for_study(study, tier)
     reset_datavis_mode()
     return {
         "ok": True,
@@ -428,7 +428,7 @@ async def _sync_waco_workbook_from_inputs(inputs: dict | None) -> dict | None:
         return None
     study = _resolve_martin_study(inputs.get("martinStudy"), inputs.get("stateId"))
     tier = _waco_tier_from_load_mw(inputs.get("loadMW"))
-    if study != MARTIN_STUDY_BADGER and tier is None:
+    if study not in (MARTIN_STUDY_BADGER, MARTIN_STUDY_GARVIN) and tier is None:
         return None
     return await asyncio.to_thread(
         _preload_martin_workbook,

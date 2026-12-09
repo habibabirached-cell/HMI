@@ -43,7 +43,12 @@ BADGER_CLEAN_CSV = BADGER_CLEAN_CSV_BY_LOAD_MW[200]
 
 MARTIN_STUDY_WACO = "waco"
 MARTIN_STUDY_BADGER = "badger_hollow_creek"
-MARTIN_STUDIES = frozenset({MARTIN_STUDY_WACO, MARTIN_STUDY_BADGER})
+MARTIN_STUDY_GARVIN = "garvin_mn"
+MARTIN_STUDIES = frozenset({MARTIN_STUDY_WACO, MARTIN_STUDY_BADGER, MARTIN_STUDY_GARVIN})
+
+GARVIN_WORKBOOK_FILENAME = "Garvin_MN_200MW_live_CAPEX_Fuel.xlsx"
+GARVIN_SHEET = "200MW Plant data"
+GARVIN_CLEAN_CSV_FILENAME = "Garvin_MN_200MW_clean.csv"
 
 # Default workbook path — legacy imports
 DATAVIS_WACO_XLSX = DATA_MARTIN_DIR / WACO_WORKBOOK_BY_LOAD_MW[DEFAULT_WACO_LOAD_MW]
@@ -102,9 +107,50 @@ def badger_dataset_source(load_mw: int = 200) -> dict[str, str]:
     }
 
 
+def garvin_workbook_path() -> Path:
+    """Garvin, Minnesota 200 MW workbook. There is no 1 GW file for this site."""
+    nested = ORIGINAL_UNCLEAN_DIR / GARVIN_WORKBOOK_FILENAME
+    if nested.is_file():
+        return nested
+    return DATA_MARTIN_DIR / GARVIN_WORKBOOK_FILENAME
+
+
+def garvin_clean_csv_path() -> Path:
+    return DATA_MARTIN_DIR / GARVIN_CLEAN_CSV_FILENAME
+
+
+def garvin_dataset_source() -> dict[str, str]:
+    csv_path = garvin_clean_csv_path()
+    if csv_path.is_file():
+        return {
+            "kind": "csv",
+            "file": csv_path.name,
+            "source_workbook": GARVIN_WORKBOOK_FILENAME,
+            "martin_study": MARTIN_STUDY_GARVIN,
+        }
+    workbook = garvin_workbook_path()
+    return {
+        "kind": "xlsx",
+        "file": workbook.name,
+        "sheet": GARVIN_SHEET,
+        "martin_study": MARTIN_STUDY_GARVIN,
+    }
+
+
+def dataset_source_for_study(study: str, load_mw: int | None = None) -> dict[str, str]:
+    if study == MARTIN_STUDY_BADGER:
+        return badger_dataset_source(load_mw if load_mw is not None else 200)
+    if study == MARTIN_STUDY_GARVIN:
+        return garvin_dataset_source()
+    return waco_dataset_source(load_mw if load_mw is not None else DEFAULT_WACO_LOAD_MW)
+
+
 def martin_study_from_state_id(state_id: object) -> str:
-    if str(state_id or "").lower() == "wisconsin":
+    key = str(state_id or "").lower()
+    if key == "wisconsin":
         return MARTIN_STUDY_BADGER
+    if key == "minnesota":
+        return MARTIN_STUDY_GARVIN
     return MARTIN_STUDY_WACO
 
 
@@ -117,6 +163,24 @@ def scenario_context_for_badger(load_mw: int = 200) -> dict[str, object]:
         "description": f"Charu DOE — Martin simulation results ({firm} MW firm load)",
         "martin_study": MARTIN_STUDY_BADGER,
     }
+
+
+def scenario_context_for_garvin() -> dict[str, object]:
+    return {
+        "location": "Garvin, Minnesota",
+        "firm_load_mw": 200,
+        "annual_load_gwh": 200 * 8.76,
+        "description": "Charu DOE — Martin simulation results (200 MW firm load)",
+        "martin_study": MARTIN_STUDY_GARVIN,
+    }
+
+
+def scenario_context_for_study(study: str, load_mw: int) -> dict[str, object]:
+    if study == MARTIN_STUDY_BADGER:
+        return scenario_context_for_badger(load_mw)
+    if study == MARTIN_STUDY_GARVIN:
+        return scenario_context_for_garvin()
+    return scenario_context_for_load(load_mw)
 
 
 def waco_clean_csv_path(load_mw: int) -> Path:

@@ -22,6 +22,7 @@ from configurator.dataVis.loader import load_martin_dataframe
 from configurator.dataVis.paths import (
     DEFAULT_WACO_LOAD_MW,
     MARTIN_STUDY_BADGER,
+    MARTIN_STUDY_GARVIN,
     MARTIN_STUDY_WACO,
     martin_study_from_state_id,
 )
@@ -29,11 +30,29 @@ from configurator.dataVis.paths import (
 
 def resolve_martin_study_from_inputs(inputs: dict[str, Any]) -> str:
     raw = inputs.get("martinStudy") or inputs.get("martin_study")
-    if raw == MARTIN_STUDY_BADGER:
-        return MARTIN_STUDY_BADGER
-    if raw == MARTIN_STUDY_WACO:
-        return MARTIN_STUDY_WACO
+    if raw in (MARTIN_STUDY_BADGER, MARTIN_STUDY_WACO, MARTIN_STUDY_GARVIN):
+        return raw
     return martin_study_from_state_id(inputs.get("stateId"))
+
+
+def _martin_result_location(martin_study: str, load_mw: float) -> dict[str, str]:
+    if martin_study == MARTIN_STUDY_GARVIN:
+        return {
+            "state": "Minnesota",
+            "city": "Garvin",
+            "study": "Martin Garvin 200 MW DOE",
+        }
+    if martin_study == MARTIN_STUDY_BADGER:
+        return {
+            "state": "Wisconsin",
+            "city": "Badger Hollow Creek",
+            "study": f"Martin Badger Hollow Creek {int(load_mw)} MW DOE",
+        }
+    return {
+        "state": "Texas",
+        "city": "Waco",
+        "study": "Martin Waco DOE",
+    }
 
 COL_CFE = "Carbon Free Energy (%)"
 COL_LOAD_COMPLIANCE = "Annual Load Compliance (%)"
@@ -426,22 +445,10 @@ def generate_martin_configurator_result(
         "martinRowIndex": row_index,
         "martinDataVisRowId": martin_data_vis_row_id,
         "inputs": {**inputs, "minCfePercent": min_cfe_percent, "reliabilityTarget": reliability_target, "loadMW": load_mw},
-        "location": (
-            {
-                "state": "Wisconsin",
-                "city": "Badger Hollow Creek",
-                "study": f"Martin Badger Hollow Creek {int(load_mw)} MW DOE",
-            }
-            if martin_study == MARTIN_STUDY_BADGER
-            else {
-                "state": "Texas",
-                "city": "Waco",
-                "study": "Martin Waco DOE",
-            }
-        ),
+        "location": _martin_result_location(martin_study, load_mw),
         "gridConnectionMode": inputs.get("gridConnectionMode") or "grid-connected",
         "summary": (
-            f"Least-cost Martin Waco case with carbon-free energy "
+            f"Least-cost Martin {_martin_result_location(martin_study, load_mw)['city']} case with carbon-free energy "
             f"{min(min_cfe_percent, max_cfe_percent):.0f}–{max(min_cfe_percent, max_cfe_percent):.0f}% "
             f"and ≥{reliability_target:.2f}% Year 1 load compliance."
         ),

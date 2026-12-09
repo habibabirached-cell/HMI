@@ -152,6 +152,9 @@ function DataCenterConfiguratorInner({ mode = 'full', onClose, onBack }) {
         const tier = normalizeWacoLoadTier(loadMW) ?? 200;
         return { ...base, stateId, cityId: 'madison_wi', loadMW: tier };
       }
+      if (stateId === 'minnesota') {
+        return { ...base, stateId, cityId: 'garvin_mn', loadMW: 200 };
+      }
       return base;
     }
     return { ...CONFIGURATOR_DEFAULT_INPUTS };

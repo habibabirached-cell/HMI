@@ -40,6 +40,7 @@ function formatLoadComplianceDisplay(value) {
 const IDEUM_LOCATION_OPTIONS = [
   { id: 'texas', label: 'Texas', cityId: 'dallas_tx' },
   { id: 'wisconsin', label: 'Wisconsin', cityId: 'madison_wi' },
+  { id: 'minnesota', label: 'Minnesota', cityId: 'garvin_mn' },
 ];
 
 const IDEUM_LOAD_MW_OPTIONS = [
@@ -47,8 +48,8 @@ const IDEUM_LOAD_MW_OPTIONS = [
   { value: 1000, label: '1000MW' },
 ];
 
-function IdeumLoadEditor({ loadMW, onChange }) {
-  const tier = normalizeWacoLoadTier(loadMW);
+function IdeumLoadEditor({ loadMW, stateId, onChange }) {
+  const tier = stateId === 'minnesota' ? 200 : normalizeWacoLoadTier(loadMW);
 
   const pickLoadTier = (nextTier) => {
     onChange(nextTier);
@@ -69,12 +70,15 @@ function IdeumLoadEditor({ loadMW, onChange }) {
       >
         {IDEUM_LOAD_MW_OPTIONS.map((option) => {
           const active = tier === option.value;
+          const unavailable = stateId === 'minnesota' && option.value === 1000;
           return (
             <button
               key={option.value}
               type="button"
               className={`conf-ideum-hub-load-btn${active ? ' conf-ideum-hub-load-btn--active' : ''}`}
               aria-pressed={active}
+              disabled={unavailable}
+              title={unavailable ? 'Minnesota is a 200 MW study' : undefined}
               onClick={() => pickLoadTier(option.value)}
             >
               {option.label}
@@ -136,6 +140,7 @@ export default function ConfIdeumInputPanel({
 
   const handleLoadTierChange = (loadMW) => {
     const stateId = inputs.stateId || 'texas';
+    if (stateId === 'minnesota' && loadMW !== 200) return;
     const nextInputs = { ...inputs, loadMW, stateId };
     update(nextInputs);
     persistWacoLoadTierForDataVis(loadMW);
@@ -146,7 +151,9 @@ export default function ConfIdeumInputPanel({
 
   const handleLocationChange = (nextStateId) => {
     const option = IDEUM_LOCATION_OPTIONS.find((entry) => entry.id === nextStateId);
-    const tier = normalizeWacoLoadTier(inputs.loadMW) ?? 200;
+    const tier = nextStateId === 'minnesota'
+      ? 200
+      : (normalizeWacoLoadTier(inputs.loadMW) ?? 200);
     const nextInputs = {
       ...inputs,
       stateId: nextStateId,
@@ -164,6 +171,7 @@ export default function ConfIdeumInputPanel({
   const loadEditor = (
     <IdeumLoadEditor
       loadMW={inputs.loadMW}
+      stateId={inputs.stateId}
       onChange={handleLoadTierChange}
     />
   );

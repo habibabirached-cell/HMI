@@ -15,11 +15,15 @@ from configurator.dataVis.derived import add_derived_columns
 from configurator.dataVis.paths import (
     DATAVIS_WACO_SHEET,
     DEFAULT_WACO_LOAD_MW,
+    GARVIN_SHEET,
     MARTIN_STUDY_BADGER,
+    MARTIN_STUDY_GARVIN,
     MARTIN_STUDY_WACO,
     MARTIN_STUDIES,
     badger_clean_csv_path,
     badger_workbook_path,
+    garvin_clean_csv_path,
+    garvin_workbook_path,
     waco_clean_csv_path,
     waco_workbook_path,
     waco_workbook_sheet,
@@ -28,6 +32,7 @@ from configurator.dataVis.paths import (
 _lock = threading.Lock()
 _cache_by_load_mw: dict[int, dict[str, Any]] = {}
 _badger_cache_by_load_mw: dict[int, dict[str, Any]] = {}
+_garvin_cache: dict[str, Any] | None = None
 _active_load_mw: int = DEFAULT_WACO_LOAD_MW
 _active_martin_study: str = MARTIN_STUDY_WACO
 # Bumped every time a location or MW switch drops the in-memory frames.
@@ -118,19 +123,22 @@ def _set_active_study_locked(study: str) -> None:
 
 def discard_martin_dataframes() -> None:
     """Drop every in-memory Martin frame so the next load reads the clean CSV."""
+    global _garvin_cache
     with _lock:
         _badger_cache_by_load_mw.clear()
         _cache_by_load_mw.clear()
+        _garvin_cache = None
 
 
 def begin_martin_csv_load() -> int:
     """Drop in-memory frames and start a new selection. Older loads must not publish."""
-    global _load_generation
+    global _load_generation, _garvin_cache
     with _lock:
         _load_generation += 1
         token = _load_generation
         _badger_cache_by_load_mw.clear()
         _cache_by_load_mw.clear()
+        _garvin_cache = None
         return token
 
 
@@ -239,6 +247,42 @@ def _read_badger_dataset(tier: int) -> pd.DataFrame:
     return read_martin_excel_dataframe(badger_workbook_path(tier))
 
 
+def _read_garvin_dataset() -> pd.DataFrame:
+    csv_path = garvin_clean_csv_path()
+    if csv_path.is_file():
+        raw = pd.read_csv(csv_path)
+        return _finalize_waco_dataframe(raw)
+    return read_martin_excel_dataframe(garvin_workbook_path(), sheet_name=GARVIN_SHEET)
+
+
+def load_garvin_dataframe(
+    force_reload: bool = False,
+    generation: int | None = None,
+) -> pd.DataFrame:
+    """Garvin is a 200 MW study. A 1 GW request still loads this file."""
+    global _active_martin_study, _active_load_mw, _garvin_cache
+    with _lock:
+        if not force_reload and _garvin_cache and "df" in _garvin_cache:
+            if _may_publish(generation):
+                _set_active_study_locked(MARTIN_STUDY_GARVIN)
+                _active_load_mw = 200
+            return _garvin_cache["df"]
+
+    df = _read_garvin_dataset()
+    csv_path = garvin_clean_csv_path()
+    source_name = csv_path.name if csv_path.is_file() else garvin_workbook_path().name
+    with _lock:
+        _garvin_cache = {
+            "df": df,
+            "loaded_at": pd.Timestamp.utcnow().isoformat(),
+            "workbook": source_name,
+        }
+        if _may_publish(generation):
+            _set_active_study_locked(MARTIN_STUDY_GARVIN)
+            _active_load_mw = 200
+    return df
+
+
 def load_badger_dataframe(
     load_mw: int | None = None,
     force_reload: bool = False,
@@ -312,6 +356,8 @@ def load_martin_dataframe(
     study = requested or get_active_martin_study()
     if _may_publish(generation):
         study = set_active_martin_study(study)
+    if study == MARTIN_STUDY_GARVIN:
+        return load_garvin_dataframe(force_reload=force_reload, generation=generation)
     if study == MARTIN_STUDY_BADGER:
         return load_badger_dataframe(
             load_mw=load_mw,
