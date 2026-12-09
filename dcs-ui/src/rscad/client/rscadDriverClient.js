@@ -455,6 +455,10 @@ const scenario = {
     rscadPushbutton(62388, 'BESS2OffGrid', 1),
     rscadPushbutton(62387, 'BESS1OffGrid', 1),
   ],
+  // HMI - BUTTON - ADD SST + Supercap
+  addSstSupercap: [rscadSwitch(62399, 'SW_Supercap', 1)],
+  // HMI - BUTTON - Disconnect Supercap
+  disconnectSupercap: [rscadSwitch(62399, 'SW_Supercap', 0)],
 };
 
 /** Flip to true to send oldScenario instead of the messages in run_streaming_scenario.py. */
@@ -521,6 +525,20 @@ export function sendRscadEmsFrequency() {
   const config = activeScenario().emsFrequency;
   if (!config) return Promise.resolve({ ...snapshot(), ok: false });
   return sendRunningConfig(config, 'LOAD STEP');
+}
+
+/** ADD SST + Supercap: SW_Supercap position 1. */
+export function sendRscadAddSstSupercap() {
+  const config = activeScenario().addSstSupercap;
+  if (!config) return Promise.resolve({ ...snapshot(), ok: false });
+  return sendRunningConfig(config, 'ADD SST + SUPERCAP');
+}
+
+/** Disconnect Supercap: SW_Supercap position 0. */
+export function sendRscadDisconnectSupercap() {
+  const config = activeScenario().disconnectSupercap;
+  if (!config) return Promise.resolve({ ...snapshot(), ok: false });
+  return sendRunningConfig(config, 'DISCONNECT SUPERCAP');
 }
 
 /** Remove BESS: press both off-grid buttons, wait 5s, then release them to 0. */

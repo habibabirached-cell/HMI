@@ -16,6 +16,8 @@ import {
   RSCAD_USE_OLD_SCENARIO,
   sendRscadAddBess,
   sendRscadAddMvups,
+  sendRscadAddSstSupercap,
+  sendRscadDisconnectSupercap,
   sendRscadAiLoad,
   sendRscadBaseload,
   sendRscadConnectEms,
@@ -67,6 +69,7 @@ export default function TestReferenceArchitectureSubmenu({
   const [loadMode, setLoadMode] = useState('off');
   const [bessOn, setBessOn] = useState(false);
   const [mvupsOn, setMvupsOn] = useState(false);
+  const [supercapOn, setSupercapOn] = useState(false);
   const [emsFreqOn, setEmsFreqOn] = useState(false);
   const [emsControl, setEmsControl] = useState(false);
   const running = Boolean(rscad.simulationId);
@@ -78,6 +81,7 @@ export default function TestReferenceArchitectureSubmenu({
       setLoadMode('baseload');
       setBessOn(false);
       setMvupsOn(false);
+      setSupercapOn(false);
       setEmsFreqOn(false);
       setEmsControl(false);
       return;
@@ -85,6 +89,7 @@ export default function TestReferenceArchitectureSubmenu({
     setLoadMode('off');
     setBessOn(false);
     setMvupsOn(false);
+    setSupercapOn(false);
     setEmsFreqOn(false);
     setEmsControl(false);
   }, [rscad.simulationId, running]);
@@ -332,17 +337,41 @@ export default function TestReferenceArchitectureSubmenu({
                   Baseline
                 </button>
               </div>
-              <SubmenuModelTile
-                zoom={zoom}
-                className="ideum07-ref200__tile--tall"
-                label="Add SST"
-                previewImageUrl={IDEUM08_NAV_IMAGE_URLS.ref200Sst}
-                previewImageAlt="Solid-state transformer skid"
-                disabled
-                dimmed
-                modelComingSoon
-                comingSoonLabel="Coming soon"
-              />
+              <div className="ideum08-test-ref-arch__add-bess-row">
+                <SubmenuModelTile
+                  zoom={zoom}
+                  className="ideum07-ref200__tile--tall"
+                  label="ADD SST + Supercap"
+                  previewImageUrl={IDEUM08_NAV_IMAGE_URLS.ref200Sst}
+                  previewImageAlt="Solid-state transformer with supercapacitor"
+                  pressState={supercapOn ? 'on' : 'off'}
+                  onPress={() => {
+                    if (running && rscad.busy) return;
+                    const prev = supercapOn;
+                    setSupercapOn(true);
+                    void sendRscadAddSstSupercap().then((result) => {
+                      if (!result?.ok) setSupercapOn(prev);
+                    });
+                  }}
+                />
+                <button
+                  type="button"
+                  className="ideum08-ref200__sim-toggle-btn ideum08-test-ref-arch__remove-bess"
+                  disabled={running && rscad.busy}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (running && rscad.busy) return;
+                    const prev = supercapOn;
+                    setSupercapOn(false);
+                    void sendRscadDisconnectSupercap().then((result) => {
+                      if (!result?.ok) setSupercapOn(prev);
+                    });
+                  }}
+                >
+                  Disconnect Supercap
+                </button>
+              </div>
               <SubmenuModelTile
                 zoom={zoom}
                 className="ideum07-ref200__tile--tall"

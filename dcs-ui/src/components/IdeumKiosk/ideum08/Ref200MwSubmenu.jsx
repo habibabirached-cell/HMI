@@ -232,7 +232,7 @@ export function SubmenuModelTile({
         className="ideum-component-btn__title ideum07-subnav-title ideum07-ref200__side-title ideum-component-btn__title--featured"
         style={{ fontSize: titleFontPx }}
       >
-        <span className={`ideum07-subnav-title__text ideum07-ref200__side-title-text${String(label).includes(E_STATCOM_MARK) ? ' ideum07-ref200__side-title-text--wrap' : ''}`}>{renderRef200SideTitle(label)}</span>
+        <span className={`ideum07-subnav-title__text ideum07-ref200__side-title-text${String(label).includes(E_STATCOM_MARK) || String(label).includes('Supercap') ? ' ideum07-ref200__side-title-text--wrap' : ''}`}>{renderRef200SideTitle(label)}</span>
       </span>
       <div
         ref={previewRef}
