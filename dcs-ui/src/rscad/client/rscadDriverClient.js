@@ -94,6 +94,8 @@ const START_MESSAGE = {
     streaming_interval: 0.1,
     prop_set_wait: 1,
     config: [
+      rscadPushbutton(62388, 'BESS2OffGrid', 0),
+      rscadPushbutton(62387, 'BESS1OffGrid', 0),
       rscadPushbutton(52120, 'ST2DBlk', 0),
       rscadPushbutton(52114, 'ST1DBlk', 0),
       rscadPushbutton(52115, 'BESS1OnGrid', 0),
@@ -521,14 +523,40 @@ export function sendRscadEmsFrequency() {
   return sendRunningConfig(config, 'LOAD STEP');
 }
 
-/** Reset BESS: press both off-grid buttons, wait 5s, then release them to 0. */
+/** Remove BESS: press both off-grid buttons, wait 5s, then release them to 0. */
 export async function sendRscadResetBess() {
   const pressed = activeScenario().resetBess;
   if (!pressed) return { ...snapshot(), ok: false };
-  const first = await sendRunningConfig(pressed, 'RESET BESS');
+  const first = await sendRunningConfig(pressed, 'REMOVE BESS');
   await new Promise((resolve) => setTimeout(resolve, 5000));
-  await sendRunningConfig(releasedPushbuttons(pressed), 'RESET BESS');
+  await sendRunningConfig(releasedPushbuttons(pressed), 'REMOVE BESS');
   return first;
+}
+
+/** Tell the RSCAD process on the Maingear to exit and start run_rscad_server.bat again. */
+export async function restartRscadServer() {
+  const host = await resolveRscadDriverHost();
+  const url = `http://${host}:${RSCAD_PORT}/restart`;
+  const payload = { signal: 'restart', target: url };
+  printHmiButtonBanner('RESET SERVER', payload);
+  try {
+    const response = await fetch(url, { method: 'POST' });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.detail || `Restart failed (${response.status})`);
+    }
+    simulationId = null;
+    meterSampleIndex = 0;
+    statusText = 'Server restarting';
+    closeSocket();
+    emit();
+    return { ...snapshot(), ok: true };
+  } catch (error) {
+    statusText = error?.message || 'RSCAD server not reachable';
+    emit();
+    console.warn('[rscad] reset server failed', error);
+    return { ...snapshot(), ok: false };
+  }
 }
 
 // HMI - BUTTON - Stop

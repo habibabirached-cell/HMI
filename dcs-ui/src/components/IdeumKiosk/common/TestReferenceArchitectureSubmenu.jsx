@@ -23,6 +23,7 @@ import {
   sendRscadEmsFrequency,
   sendRscadLmOnly,
   sendRscadResetBess,
+  restartRscadServer,
   startRscadSimulation,
   stopRscadSimulation,
   subscribeRscadDriver,
@@ -160,26 +161,13 @@ export default function TestReferenceArchitectureSubmenu({
                 <button
                   type="button"
                   className="ideum08-ref200__sim-toggle-btn"
-                  disabled={running && rscad.busy}
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    if (running && rscad.busy) return;
-                    void (async () => {
-                      try {
-                        if (onIdeumCommand) {
-                          await onIdeumCommand(REF200_IDEUM_COMMANDS.baselineLm2500);
-                        }
-                      } catch {
-                        /* wall preset is separate from the RSCAD reset */
-                      }
-                      setBessOn(false);
-                      setMvupsOn(false);
-                      void sendRscadResetBess();
-                    })();
+                    void restartRscadServer();
                   }}
                 >
-                  Reset BESS
+                  Reset Server
                 </button>
                 <button
                   type="button"
@@ -254,39 +242,58 @@ export default function TestReferenceArchitectureSubmenu({
               className="ideum07-ref200-submenu__stack ideum07-ref200-submenu__stack--augmented"
               style={{ gap: bucketChrome.subsetGapPx }}
             >
-              <SubmenuModelTile
-                zoom={zoom}
-                className="ideum07-ref200__tile--tall"
-                label="Add BESS"
-                modelUrl={BESS_MODEL}
-                fitScale={1.0}
-                modelYOffset={0.04}
-                cameraPitchLift={0.38}
-                pressState={bessOn ? 'on' : 'off'}
-                onPress={() => {
-                  if (running && rscad.busy) return;
-                  const prevBess = bessOn;
-                  const prevMvups = mvupsOn;
-                  const clearsMvups = RSCAD_USE_OLD_SCENARIO;
-                  setBessOn(true);
-                  if (clearsMvups) setMvupsOn(false);
-                  void (async () => {
-                    try {
-                      if (onIdeumCommand) {
-                        await onIdeumCommand(REF200_IDEUM_COMMANDS.addBess);
-                      }
-                      const result = await sendRscadAddBess();
-                      if (!result.ok) {
+              <div className="ideum08-test-ref-arch__add-bess-row">
+                <SubmenuModelTile
+                  zoom={zoom}
+                  className="ideum07-ref200__tile--tall"
+                  label="Add BESS"
+                  modelUrl={BESS_MODEL}
+                  fitScale={1.0}
+                  modelYOffset={0.04}
+                  cameraPitchLift={0.38}
+                  pressState={bessOn ? 'on' : 'off'}
+                  onPress={() => {
+                    if (running && rscad.busy) return;
+                    const prevBess = bessOn;
+                    const prevMvups = mvupsOn;
+                    const clearsMvups = RSCAD_USE_OLD_SCENARIO;
+                    setBessOn(true);
+                    if (clearsMvups) setMvupsOn(false);
+                    void (async () => {
+                      try {
+                        if (onIdeumCommand) {
+                          await onIdeumCommand(REF200_IDEUM_COMMANDS.addBess);
+                        }
+                        const result = await sendRscadAddBess();
+                        if (!result.ok) {
+                          setBessOn(prevBess);
+                          if (clearsMvups) setMvupsOn(prevMvups);
+                        }
+                      } catch {
                         setBessOn(prevBess);
                         if (clearsMvups) setMvupsOn(prevMvups);
                       }
-                    } catch {
-                      setBessOn(prevBess);
-                      if (clearsMvups) setMvupsOn(prevMvups);
-                    }
-                  })();
-                }}
-              />
+                    })();
+                  }}
+                />
+                <button
+                  type="button"
+                  className="ideum08-ref200__sim-toggle-btn ideum08-test-ref-arch__remove-bess"
+                  disabled={running && rscad.busy}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (running && rscad.busy) return;
+                    const prevBess = bessOn;
+                    setBessOn(false);
+                    void sendRscadResetBess().then((result) => {
+                      if (!result?.ok) setBessOn(prevBess);
+                    });
+                  }}
+                >
+                  Remove BESS
+                </button>
+              </div>
               <SubmenuModelTile
                 zoom={zoom}
                 className="ideum07-ref200__tile--tall"

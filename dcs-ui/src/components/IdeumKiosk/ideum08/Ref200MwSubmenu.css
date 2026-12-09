@@ -547,6 +547,34 @@
   padding-bottom: clamp(8px, 1.2vh, 16px);
 }
 
+.ideum08-test-ref-arch__add-bess-row {
+  display: flex;
+  flex: 2 1 0;
+  align-items: stretch;
+  gap: clamp(6px, 0.8vw, 10px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.ideum08-test-ref-arch__add-bess-row .ideum07-ref200__tile--tall {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ideum08-test-ref-arch__add-bess-row .ideum08-test-ref-arch__remove-bess {
+  flex: 0 0 clamp(92px, 24%, 128px);
+  width: auto;
+  min-height: 0;
+  height: auto;
+  margin-top: 0;
+  align-self: stretch;
+  white-space: normal;
+  line-height: 1.15;
+  padding: clamp(8px, 1vh, 12px) clamp(6px, 0.6vw, 10px);
+}
+
 .ideum08-test-ref-arch__bess-actions {
   display: flex;
   align-self: stretch;
@@ -586,6 +614,11 @@
 
 .ideum08-test-ref-arch .ideum08-ref200__sim-toggle-btn {
   width: 100%;
+}
+
+.ideum08-test-ref-arch .ideum08-test-ref-arch__add-bess-row > .ideum08-test-ref-arch__remove-bess {
+  min-height: 0;
+  height: 100%;
 }
 
 .ideum08-test-ref-arch__rscad-btn {
