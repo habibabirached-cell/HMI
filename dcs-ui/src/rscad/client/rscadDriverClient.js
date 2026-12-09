@@ -94,6 +94,10 @@ const START_MESSAGE = {
     streaming_interval: 0.1,
     prop_set_wait: 1,
     config: [
+      rscadPushbutton(52120, 'ST2DBlk', 0),
+      rscadPushbutton(52114, 'ST1DBlk', 0),
+      rscadPushbutton(52115, 'BESS1OnGrid', 0),
+      rscadPushbutton(52121, 'BESS2OnGrid', 0),
       rscadSwitch(59233, 'Topology', 0),
       rscadSwitch(59241, 'AI_load', 0),
       rscadSwitch(55240, 'SW99', 0),
