@@ -74,6 +74,7 @@ export default function DataVisExploreWallQuadLayout({
           parcoordsRanges={parcoordsRanges}
           onClearAll={onClearAll}
           capexKey={capexKey}
+          datasetKey={`${meta.martin_study}:${meta.load_mw}`}
         />
       </ParallelPane>
     </WallBezelShell>

@@ -173,6 +173,7 @@ export default function DataVisParallelTab({
   /** Explore wall: pink line = Martin winner (same row as KPIs), not local min LCOE. */
   highlightMartinRowId = null,
   capexKey = '',
+  datasetKey = '',
 }) {
   /** Full view filters — parallel shows only matching rows (no gray ghost lines). */
   const queryFilters = filters ?? chartFilters;
@@ -215,8 +216,8 @@ export default function DataVisParallelTab({
   }, [compact, payload]);
 
   const uirevision = useMemo(
-    () => `dataVis-pc-${dimensions.join('\u0001')}-${capexKey || ''}`,
-    [capexKey, dimensions],
+    () => `dataVis-pc-${datasetKey}-${dimensions.join('\u0001')}-${capexKey || ''}`,
+    [capexKey, datasetKey, dimensions],
   );
 
   useEffect(() => {
@@ -228,12 +229,14 @@ export default function DataVisParallelTab({
     if (!dimensions?.length) return;
     let cancelled = false;
     const martinRowId = Number(highlightMartinRowId);
+    const [datasetStudy, datasetLoadMw] = String(datasetKey || '').split(':');
     postDataVisParallel({
       filters: queryFilters,
       dimensions,
       color: 'Project LCOE ($/MWh)',
       max_rows: 20000,
       ensure_row_ids: Number.isFinite(martinRowId) ? [martinRowId] : [],
+      ...(datasetStudy ? { martinStudy: datasetStudy, loadMW: Number(datasetLoadMw) } : {}),
     })
       .then((res) => {
         if (!cancelled) setPayload(res);
@@ -244,7 +247,7 @@ export default function DataVisParallelTab({
     return () => {
       cancelled = true;
     };
-  }, [capexKey, highlightMartinRowId, queryFilters, queryFiltersKey, dimensions]);
+  }, [capexKey, datasetKey, highlightMartinRowId, queryFilters, queryFiltersKey, dimensions]);
 
   useEffect(() => {
     onDimensionsChange?.(dimensions);

@@ -138,6 +138,8 @@ export default function DataVisPanel({ showQualityToggle = true, variant = 'defa
   const [excludedRowIds, setExcludedRowIds] = useState([]);
   const [sessionColumnStats, setSessionColumnStats] = useState(null);
   const [sessionRowCount, setSessionRowCount] = useState(null);
+  const [sessionStatsStudy, setSessionStatsStudy] = useState(null);
+  const [sessionStatsLoad, setSessionStatsLoad] = useState(null);
   const [tableVisibleColumns, setTableVisibleColumns] = useState([]);
   const [tableColumnsCustomized, setTableColumnsCustomized] = useState(false);
   const [configuratorSyncActive, setConfiguratorSyncActive] = useState(false);
@@ -194,6 +196,8 @@ export default function DataVisPanel({ showQualityToggle = true, variant = 'defa
     setCompareIds([]);
     setSessionColumnStats(null);
     setSessionRowCount(null);
+    setSessionStatsStudy(null);
+    setSessionStatsLoad(null);
   }, []);
 
   const syncAfterDatasetModeChange = useCallback(
@@ -291,8 +295,14 @@ export default function DataVisPanel({ showQualityToggle = true, variant = 'defa
     [dataQualityMode, excludedRowIds, ranges, parcoordsRanges, scatterRowIds],
   );
 
-  const columnStatsForViews = sessionColumnStats ?? meta?.column_stats;
-  const datasetRowCount = sessionRowCount ?? meta?.row_count;
+  const sessionStatsMatchMeta = Boolean(
+    sessionColumnStats
+    && meta
+    && sessionStatsStudy === meta.martin_study
+    && Number(sessionStatsLoad) === Number(meta.load_mw),
+  );
+  const columnStatsForViews = sessionStatsMatchMeta ? sessionColumnStats : meta?.column_stats;
+  const datasetRowCount = sessionStatsMatchMeta ? sessionRowCount : meta?.row_count;
 
   const wantsCapexStats = Boolean(capexKey && capexKey !== 'null');
   const needsSessionColumnStats =
@@ -304,15 +314,26 @@ export default function DataVisPanel({ showQualityToggle = true, variant = 'defa
     if (!needsSessionColumnStats) {
       setSessionColumnStats(null);
       setSessionRowCount(null);
+      setSessionStatsStudy(null);
+      setSessionStatsLoad(null);
       return undefined;
     }
+    const requestedStudy = meta.martin_study;
+    const requestedLoad = meta.load_mw;
     let cancelled = false;
-    postDataVisColumnStats(buildSessionUniverseFilters(excludedRowIds, dataQualityMode))
+    postDataVisColumnStats(buildSessionUniverseFilters(excludedRowIds, dataQualityMode), {
+      martinStudy: requestedStudy,
+      loadMW: requestedLoad,
+    })
       .then((res) => {
-        if (!cancelled) {
-          setSessionColumnStats(res.column_stats);
-          setSessionRowCount(res.row_count);
+        if (cancelled) return;
+        if (res?.martin_study !== requestedStudy || Number(res?.load_mw) !== Number(requestedLoad)) {
+          return;
         }
+        setSessionColumnStats(res.column_stats);
+        setSessionRowCount(res.row_count);
+        setSessionStatsStudy(res.martin_study);
+        setSessionStatsLoad(res.load_mw);
       })
       .catch(() => {});
     return () => {
@@ -705,6 +726,7 @@ export default function DataVisPanel({ showQualityToggle = true, variant = 'defa
             parcoordsRanges={parcoordsRanges}
             onClearAll={clearAllFilters}
             capexKey={capexKey}
+            datasetKey={`${meta.martin_study}:${meta.load_mw}`}
           />
         )}
         {tab === 'histogram' && (

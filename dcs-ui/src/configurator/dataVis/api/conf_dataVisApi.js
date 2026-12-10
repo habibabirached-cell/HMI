@@ -73,11 +73,15 @@ export async function postDataVisOverview(filters = []) {
   return parseJson(res);
 }
 
-export async function postDataVisColumnStats(filters = []) {
+export async function postDataVisColumnStats(filters = [], dataset = {}) {
   const res = await fetch(`${DATAVIS_BASE}/column-stats`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(withDataVisLoadMw({ filters })),
+    body: JSON.stringify(withDataVisLoadMw({
+      filters,
+      martinStudy: dataset.martinStudy,
+      loadMW: dataset.loadMW,
+    })),
   });
   return parseJson(res);
 }

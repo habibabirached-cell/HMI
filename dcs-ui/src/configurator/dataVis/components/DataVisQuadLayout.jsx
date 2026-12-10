@@ -97,6 +97,7 @@ export default function DataVisQuadLayout({
           parcoordsRanges={parcoordsRanges}
           onClearAll={onClearAll}
           capexKey={capexKey}
+          datasetKey={`${meta.martin_study}:${meta.load_mw}`}
         />
       </DataVisQuadPane>
 

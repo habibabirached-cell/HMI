@@ -182,11 +182,16 @@ function technologyCapexForDataVis(body) {
 }
 
 export function withDataVisLoadMw(body = {}, stateId) {
-  const study = effectiveMartinStudy(stateId ?? body.stateId);
+  const explicitStudy = normalizeMartinStudy(body.martinStudy);
+  const study = explicitStudy ?? effectiveMartinStudy(stateId ?? body.stateId);
+  const explicitLoad = normalizeWacoLoadTier(body.loadMW);
+  const loadMW = study === MARTIN_STUDY_GARVIN
+    ? 200
+    : (explicitLoad ?? effectiveDataVisLoadMwTier(stateId ?? body.stateId));
   const technologyCapex = technologyCapexForDataVis(body);
   return {
     ...body,
-    loadMW: effectiveDataVisLoadMwTier(stateId ?? body.stateId),
+    loadMW,
     martinStudy: study,
     martinStudyEpoch: readMartinStudyEpoch(),
     ...(technologyCapex ? { technologyCapex } : {}),

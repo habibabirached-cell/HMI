@@ -97,7 +97,12 @@ def _column_stats_for_dataframe(df: pd.DataFrame) -> list[dict[str, Any]]:
 
 def get_column_stats(filters: list[dict] | None = None) -> dict[str, Any]:
     df = apply_filters(get_datavis_dataframe(), filters)
-    return {"row_count": len(df), "column_stats": _column_stats_for_dataframe(df)}
+    return {
+        "row_count": len(df),
+        "column_stats": _column_stats_for_dataframe(df),
+        "martin_study": get_active_martin_study(),
+        "load_mw": get_active_waco_load_mw(),
+    }
 
 
 def apply_dataset_mode(mode: str) -> dict[str, Any]:
