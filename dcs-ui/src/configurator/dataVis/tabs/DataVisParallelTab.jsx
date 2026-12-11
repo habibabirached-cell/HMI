@@ -225,8 +225,14 @@ export default function DataVisParallelTab({
     setDimensions(defaultDims);
   }, [defaultDims, defaultDimsKey, lockDimensionsToDefaults]);
 
+  const loadedDatasetKeyRef = useRef(datasetKey);
+
   useEffect(() => {
-    if (!dimensions?.length) return;
+    if (!dimensions?.length) return undefined;
+    if (loadedDatasetKeyRef.current !== datasetKey) {
+      loadedDatasetKeyRef.current = datasetKey;
+      setPayload(null);
+    }
     let cancelled = false;
     const martinRowId = Number(highlightMartinRowId);
     const [datasetStudy, datasetLoadMw] = String(datasetKey || '').split(':');
@@ -603,6 +609,7 @@ export default function DataVisParallelTab({
         <>
           <div ref={chartWrapRef} className="dataVis-chartBlock dataVis-chartBlock--parcoords">
             <DataVisPlot
+              key={datasetKey || 'parcoords'}
               data={plotData}
               layout={{
                 uirevision,

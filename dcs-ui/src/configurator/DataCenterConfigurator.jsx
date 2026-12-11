@@ -310,8 +310,11 @@ function DataCenterConfiguratorInner({ mode = 'full', onClose, onBack }) {
     });
   }, [isIdeumMode]);
 
-  const pushExploreSyncToCluster = useCallback(async () => {
-    const tiered = inputsWithEffectiveWacoLoadTier(inputs);
+  const pushExploreSyncToCluster = useCallback(async (inputsOverride) => {
+    const source = inputsOverride && typeof inputsOverride === 'object'
+      ? { ...inputs, ...inputsOverride }
+      : inputs;
+    const tiered = inputsWithEffectiveWacoLoadTier(source);
     publishConfiguratorExploreSync(tiered, uiMode);
     try {
       const role = await fetchMachineRole().catch(() => null);
@@ -888,7 +891,7 @@ function DataCenterConfiguratorInner({ mode = 'full', onClose, onBack }) {
     if (action === 'maingear-remote') {
       try {
         dataExplorationTunnelRef.current?.();
-        await pushExploreSyncToCluster();
+        await pushExploreSyncToCluster(currentInputs);
         await requestExploreDataOnMaingear(role, tiered, uiMode);
         dataExplorationTunnelRef.current = startIdeumDataExplorationMaingearTunnel(role);
         setStatusMessage('Explore Data opened on Maingear (touch table stays on Inputs).');
@@ -899,7 +902,7 @@ function DataCenterConfiguratorInner({ mode = 'full', onClose, onBack }) {
       return;
     }
     try {
-      await pushExploreSyncToCluster();
+      await pushExploreSyncToCluster(currentInputs);
     } catch {
       /* explore-sync warnings already logged */
     }

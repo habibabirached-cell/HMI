@@ -71,6 +71,7 @@ import { normalizeWacoLoadTier } from '../utils/conf_wacoLoadTier';
 import {
   applyMartinStudyHandoff,
   effectiveMartinStudy,
+  normalizeMartinStudy,
   readPersistedMartinStudy,
   stateIdForMartinStudy,
 } from '../utils/conf_martinStudy';
@@ -213,6 +214,8 @@ export default function DataVisPanel({ showQualityToggle = true, variant = 'defa
   );
 
   const reloadSeqRef = useRef(0);
+  const metaRef = useRef(null);
+  metaRef.current = meta;
 
   const reloadWacoDatasetForTier = useCallback(
     async (tierOverride, stateIdOverride) => {
@@ -458,13 +461,18 @@ export default function DataVisPanel({ showQualityToggle = true, variant = 'defa
         if (payload.inputs.technologyCapex) {
           setCapexKey(JSON.stringify(payload.inputs.technologyCapex));
         }
-        const stateId = payload.inputs.stateId;
-        const prevTier = effectiveDataVisLoadMwTier(stateId);
-        const prevStudy = readPersistedMartinStudy();
+        const incomingStudy = normalizeMartinStudy(payload.inputs.martinStudy)
+          ?? effectiveMartinStudy(payload.inputs.stateId);
+        const stateId = payload.inputs.stateId || stateIdForMartinStudy(incomingStudy);
         applyMartinStudyHandoff(payload.inputs);
         const tier = applyWacoLoadTierHandoff(payload.inputs);
-        const study = readPersistedMartinStudy();
-        if (tier !== prevTier || study !== prevStudy) {
+        const study = readPersistedMartinStudy() || incomingStudy;
+        // The wall command writes the new study into session storage before this
+        // chart hears it. Compare to the dataset on screen, not that storage.
+        const shown = metaRef.current;
+        const shownStudy = shown?.martin_study ?? shown?.dataset_source?.martin_study;
+        const shownLoad = Number(shown?.load_mw);
+        if (!shown || shownStudy !== study || shownLoad !== Number(tier)) {
           void reloadWacoDatasetForTier(tier, stateId);
         }
       }
