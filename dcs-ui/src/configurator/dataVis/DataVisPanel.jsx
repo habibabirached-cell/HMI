@@ -71,11 +71,23 @@ import { normalizeWacoLoadTier } from '../utils/conf_wacoLoadTier';
 import {
   applyMartinStudyHandoff,
   effectiveMartinStudy,
+  MARTIN_STUDY_GARVIN,
   normalizeMartinStudy,
   readPersistedMartinStudy,
   stateIdForMartinStudy,
 } from '../utils/conf_martinStudy';
 import { parallelDimensionsForExploreWall } from './utils/dataVisParallelDefaults';
+
+/** First page load may carry ?martinStudy= / ?wacoLoadMW=. Later Ideum clicks remount this
+ * panel without navigating, and those query params are stale. */
+let didHydrateDatasetFromUrl = false;
+
+function hydrateDatasetFromUrlOnce() {
+  if (didHydrateDatasetFromUrl) return;
+  didHydrateDatasetFromUrl = true;
+  hydrateMartinStudyFromUrl();
+  hydrateWacoLoadTierFromUrl();
+}
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -102,7 +114,13 @@ function readLayoutMode() {
   return 'single';
 }
 
-export default function DataVisPanel({ showQualityToggle = true, variant = 'default' }) {
+export default function DataVisPanel({
+  showQualityToggle = true,
+  variant = 'default',
+  chartNonce = 0,
+  pinnedStateId = null,
+  pinnedLoadMW = null,
+}) {
   const isExploreWall = variant === 'exploreWall';
   const initialExploreSync = useMemo(
     () => readInitialExploreSyncState(isExploreWall),
@@ -206,8 +224,15 @@ export default function DataVisPanel({ showQualityToggle = true, variant = 'defa
       setDataQualityMode(uiMode);
       persistDataQualityMode(uiMode);
       resetExplorationClientState();
-      fetchDataVisMeta()
-        .then((res) => setMeta(res))
+      const shown = metaRef.current;
+      if (!shown?.martin_study) return;
+      const stateId = stateIdForMartinStudy(shown.martin_study);
+      fetchDataVisMeta(shown.load_mw, stateId)
+        .then((res) => {
+          if (res?.martin_study !== shown.martin_study) return;
+          if (Number(res?.load_mw) !== Number(shown.load_mw)) return;
+          setMeta(res);
+        })
         .catch(() => {});
     },
     [resetExplorationClientState],
@@ -225,13 +250,16 @@ export default function DataVisPanel({ showQualityToggle = true, variant = 'defa
         ?? (studyFromSession ? stateIdForMartinStudy(studyFromSession) : null)
         ?? storedInputs?.stateId
         ?? 'texas';
-      const tier = normalizeWacoLoadTier(tierOverride) ?? effectiveDataVisLoadMwTier(stateId);
       const expectedStudy = effectiveMartinStudy(stateId);
+      const tier = expectedStudy === MARTIN_STUDY_GARVIN
+        ? 200
+        : (normalizeWacoLoadTier(tierOverride) ?? effectiveDataVisLoadMwTier(stateId));
       const seq = reloadSeqRef.current + 1;
       reloadSeqRef.current = seq;
       const run = (async () => {
         try {
-          await preloadWacoWithDatasetQuality(tier, null, stateId);
+          const preloaded = await preloadWacoWithDatasetQuality(tier, null, stateId);
+          if (seq !== reloadSeqRef.current || preloaded == null) return;
           resetExplorationClientState();
           let res = await fetchDataVisMeta(tier, stateId);
           let metaTier = normalizeWacoLoadTier(res?.load_mw);
@@ -270,9 +298,8 @@ export default function DataVisPanel({ showQualityToggle = true, variant = 'defa
     let cancelled = false;
     const bootstrap = async () => {
       try {
-        hydrateMartinStudyFromUrl();
-        hydrateWacoLoadTierFromUrl();
-        await reloadWacoDatasetForTier();
+        hydrateDatasetFromUrlOnce();
+        await reloadWacoDatasetForTier(pinnedLoadMW, pinnedStateId);
       } catch (err) {
         if (!cancelled) setError(err.message);
       }
@@ -281,7 +308,7 @@ export default function DataVisPanel({ showQualityToggle = true, variant = 'defa
     return () => {
       cancelled = true;
     };
-  }, [reloadWacoDatasetForTier]);
+  }, [pinnedLoadMW, pinnedStateId, reloadWacoDatasetForTier]);
 
   const rangeFilters = useMemo(() => buildRangeFilters(ranges), [ranges]);
   const sessionUniverseFilters = useMemo(
@@ -465,16 +492,17 @@ export default function DataVisPanel({ showQualityToggle = true, variant = 'defa
           ?? effectiveMartinStudy(payload.inputs.stateId);
         const stateId = payload.inputs.stateId || stateIdForMartinStudy(incomingStudy);
         applyMartinStudyHandoff(payload.inputs);
-        const tier = applyWacoLoadTierHandoff(payload.inputs);
-        const study = readPersistedMartinStudy() || incomingStudy;
-        // The wall command writes the new study into session storage before this
-        // chart hears it. Compare to the dataset on screen, not that storage.
-        const shown = metaRef.current;
-        const shownStudy = shown?.martin_study ?? shown?.dataset_source?.martin_study;
-        const shownLoad = Number(shown?.load_mw);
-        if (!shown || shownStudy !== study || shownLoad !== Number(tier)) {
-          void reloadWacoDatasetForTier(tier, stateId);
+        applyWacoLoadTierHandoff(payload.inputs);
+        if (payload.at && typeof window !== 'undefined') {
+          const tier = normalizeWacoLoadTier(payload.inputs.loadMW ?? payload.inputs.wacoLoadMW);
+          window.dispatchEvent(new CustomEvent('dcs:explore-chart-redraw', {
+            detail: { at: payload.at, stateId, loadMW: tier, martinStudy: incomingStudy },
+          }));
         }
+      } else if (payload.at && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('dcs:explore-chart-redraw', {
+          detail: { at: payload.at },
+        }));
       }
       if (isExploreWall) {
         applyConfiguratorExploreSync(payload);
@@ -482,7 +510,7 @@ export default function DataVisPanel({ showQualityToggle = true, variant = 'defa
       }
       if (payload.ranges) applyConfiguratorSyncRanges(payload.ranges);
     },
-    [applyConfiguratorExploreSync, applyConfiguratorSyncRanges, isExploreWall, reloadWacoDatasetForTier],
+    [applyConfiguratorExploreSync, applyConfiguratorSyncRanges, isExploreWall],
   );
 
   const handleExploreSyncPayloadRef = useRef(handleExploreSyncPayload);
@@ -658,6 +686,7 @@ export default function DataVisPanel({ showQualityToggle = true, variant = 'defa
         wallGenerating={wallGenerating}
         wallStatusMessage={wallStatusMessage}
         capexKey={capexKey}
+        chartNonce={chartNonce}
       />
     );
   } else if (layoutMode === 'quad') {
@@ -692,6 +721,7 @@ export default function DataVisPanel({ showQualityToggle = true, variant = 'defa
         binCount={binCount}
         onBinCountChange={setBinCount}
         capexKey={capexKey}
+        chartNonce={chartNonce}
       />
     );
   } else {
@@ -734,7 +764,7 @@ export default function DataVisPanel({ showQualityToggle = true, variant = 'defa
             parcoordsRanges={parcoordsRanges}
             onClearAll={clearAllFilters}
             capexKey={capexKey}
-            datasetKey={`${meta.martin_study}:${meta.load_mw}`}
+            datasetKey={`${meta.martin_study}:${meta.load_mw}:${chartNonce || 0}`}
           />
         )}
         {tab === 'histogram' && (

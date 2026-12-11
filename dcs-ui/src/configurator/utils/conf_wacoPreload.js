@@ -1,14 +1,16 @@
 import { API_BASE_URL } from '../../apiConfig';
 import { fetchMachineRole, resolveMaingearPeerPostBase } from '../../utils/clusterPeer';
 import {
-  dataVisLoadMwQueryString,
   effectiveDataVisLoadMwTier,
   notifyWacoLoadTierChanged,
+  persistWacoLoadTierForDataVis,
 } from '../dataVis/api/dataVisLoadMw';
 import {
   effectiveMartinStudy,
+  MARTIN_STUDY_GARVIN,
   notifyMartinStudyChanged,
   persistMartinStudyForDataVis,
+  readMartinStudyEpoch,
   stateIdForMartinStudy,
   readPersistedMartinStudy,
 } from './conf_martinStudy';
@@ -23,8 +25,10 @@ const CONFIGURATOR_API_ROOT = API_BASE_URL
   ? `${API_BASE_URL.replace(/\/$/, '')}/api/configurator`
   : '/api/configurator';
 
-/** One backend preload at a time; each run uses session tier at execution (latest button wins). */
+/** One backend preload at a time. A newer click skips the older run so it cannot
+ *  overwrite the study or remount the chart after the click that should win. */
 let preloadTail = Promise.resolve();
+let preloadGeneration = 0;
 
 function debugWacoPreload(label, detail) {
   try {
@@ -55,9 +59,13 @@ async function postWacoPreloadToUrl(url, loadMW, stateId) {
 }
 
 function wacoPreloadUrl(baseRoot, loadMW, stateId) {
-  const tier = normalizeWacoLoadTier(loadMW);
+  const study = effectiveMartinStudy(stateId);
+  const tier = study === MARTIN_STUDY_GARVIN
+    ? 200
+    : (normalizeWacoLoadTier(loadMW) ?? effectiveDataVisLoadMwTier(stateId));
   const root = (baseRoot || CONFIGURATOR_API_ROOT).replace(/\/$/, '');
-  return `${root}/waco/preload?${dataVisLoadMwQueryString(stateId)}&loadMW=${tier}`;
+  const epoch = readMartinStudyEpoch();
+  return `${root}/waco/preload?loadMW=${tier}&martinStudy=${encodeURIComponent(study)}&martinStudyEpoch=${encodeURIComponent(String(epoch))}`;
 }
 
 /** Same-origin backend reads the Martin study workbook into cache. */
@@ -97,7 +105,8 @@ async function postPreloadForTier(tier, machineRole, stateId) {
 }
 
 /**
- * Warm Martin study on backend. Does NOT write session tier — only load buttons do.
+ * Warm the Martin study this click asked for.
+ * A newer click skips this run so an older request cannot change the chart.
  * @param machineRole pass `null` to skip machine-role fetch (load buttons).
  */
 function resolvePreloadStateId(stateId) {
@@ -110,14 +119,24 @@ export function preloadWacoStudy(loadMW, machineRole = undefined, stateId) {
     return Promise.resolve(null);
   }
 
+  const generation = ++preloadGeneration;
+  const requestedLoad = loadMW;
+  const requestedStateId = stateId;
+
   const run = preloadTail.then(async () => {
-    const resolvedStateId = resolvePreloadStateId(stateId);
-    const tier = effectiveDataVisLoadMwTier(resolvedStateId);
+    if (generation !== preloadGeneration) return null;
+    const resolvedStateId = resolvePreloadStateId(requestedStateId);
     const martinStudy = effectiveMartinStudy(resolvedStateId);
+    const requestedTier = normalizeWacoLoadTier(requestedLoad);
+    const tier = martinStudy === MARTIN_STUDY_GARVIN
+      ? 200
+      : (requestedTier ?? effectiveDataVisLoadMwTier(resolvedStateId));
     persistMartinStudyForDataVis(martinStudy);
-    debugWacoPreload('POST', { tier, requested: loadMW, martinStudy, stateId: resolvedStateId });
+    persistWacoLoadTierForDataVis(tier);
+    debugWacoPreload('POST', { tier, requested: requestedLoad, martinStudy, stateId: resolvedStateId });
     const result = await postPreloadForTier(tier, machineRole, resolvedStateId);
     debugWacoPreload('OK', result);
+    if (generation !== preloadGeneration) return null;
     notifyWacoLoadTierChanged(tier);
     notifyMartinStudyChanged(martinStudy);
     return result;
@@ -140,18 +159,23 @@ export const WACO_DATASET_READY_EVENT = 'dcs:waco-dataset-ready';
 
 export async function preloadWacoWithDatasetQuality(loadMW, machineRole = undefined, stateId) {
   const resolvedStateId = resolvePreloadStateId(stateId);
-  await preloadWacoStudy(loadMW, machineRole, resolvedStateId);
+  const preloaded = await preloadWacoStudy(loadMW, machineRole, resolvedStateId);
+  if (preloaded == null) return null;
   let role = machineRole;
   if (role === undefined) {
     role = await fetchMachineRole().catch(() => null);
   }
   const uiMode = await applyDataVisDatasetMode(readPersistedDataQualityMode(), role);
+  const martinStudy = effectiveMartinStudy(resolvedStateId);
+  const tier = martinStudy === MARTIN_STUDY_GARVIN
+    ? 200
+    : (normalizeWacoLoadTier(loadMW) ?? effectiveDataVisLoadMwTier(resolvedStateId));
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
       new CustomEvent(WACO_DATASET_READY_EVENT, {
         detail: {
-          loadMW: effectiveDataVisLoadMwTier(resolvedStateId),
-          martinStudy: effectiveMartinStudy(resolvedStateId),
+          loadMW: tier,
+          martinStudy,
           stateId: resolvedStateId,
         },
       }),

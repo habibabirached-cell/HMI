@@ -61,6 +61,7 @@ import {
   inputsWithRenewableDataSpan,
 } from './utils/conf_renewableMwBounds';
 import {
+  applyWacoLoadTierHandoff,
   effectiveDataVisLoadMwTier,
   hydrateMartinStudyFromUrl,
   hydrateWacoLoadTierFromUrl,
@@ -70,7 +71,13 @@ import {
   WACO_LOAD_MW_URL_PARAM,
   WACO_LOAD_TIER_CHANGED_EVENT,
 } from './dataVis/api/dataVisLoadMw';
-import { effectiveMartinStudy, readPersistedMartinStudy, stateIdForMartinStudy } from './utils/conf_martinStudy';
+import {
+  applyMartinStudyHandoff,
+  effectiveMartinStudy,
+  normalizeMartinStudy,
+  readPersistedMartinStudy,
+  stateIdForMartinStudy,
+} from './utils/conf_martinStudy';
 import { DEFAULT_WACO_LOAD_TIER, normalizeWacoLoadTier } from './utils/conf_wacoLoadTier';
 import {
   applyDataVisDatasetMode,
@@ -187,6 +194,42 @@ function DataCenterConfiguratorInner({ mode = 'full', onClose, onBack }) {
   const [dataVisWacoTier, setDataVisWacoTier] = useState(() => (
     mode === 'ideum' ? effectiveDataVisLoadMwTier() : DEFAULT_WACO_LOAD_TIER
   ));
+  // Bumps on every Ideum click (200, 1000, location, filters) so Explore Data
+  // throws away the parallel chart and loads it again, same as the 1000 MW button.
+  const [exploreChartNonce, setExploreChartNonce] = useState(0);
+  const exploreChartNonceRef = useRef(0);
+  const applyExploreChartRedraw = useCallback((detail) => {
+    const at = detail?.at;
+    if (at && at <= exploreChartNonceRef.current) return;
+    const tier = normalizeWacoLoadTier(detail?.loadMW);
+    const stateId = detail?.stateId;
+    if (stateId) {
+      applyMartinStudyHandoff({
+        stateId,
+        martinStudy: detail?.martinStudy,
+      });
+      if (tier != null) {
+        applyWacoLoadTierHandoff({ stateId, loadMW: tier });
+        setDataVisWacoTier(tier);
+      }
+      setInputs((prev) => {
+        if (prev.stateId === stateId && (tier == null || Number(prev.loadMW) === Number(tier))) {
+          return prev;
+        }
+        return {
+          ...prev,
+          stateId,
+          ...(tier != null ? { loadMW: tier } : {}),
+        };
+      });
+    } else if (tier != null) {
+      setDataVisWacoTier(tier);
+    }
+    if (at) {
+      exploreChartNonceRef.current = at;
+      setExploreChartNonce(at);
+    }
+  }, []);
   const [renewableMwBounds, setRenewableMwBounds] = useState(null);
 
   const applyRenewableMwBounds = useCallback((bounds) => {
@@ -301,14 +344,29 @@ function DataCenterConfiguratorInner({ mode = 'full', onClose, onBack }) {
   useEffect(() => {
     if (!isIdeumMode) return undefined;
     return subscribeConfiguratorExploreSync((payload) => {
-      const nextCapex = payload?.inputs?.technologyCapex;
-      if (!nextCapex || typeof nextCapex !== 'object') return;
-      setInputs((prev) => {
-        if (JSON.stringify(prev.technologyCapex) === JSON.stringify(nextCapex)) return prev;
-        return { ...prev, technologyCapex: nextCapex };
-      });
+      const incoming = payload?.inputs;
+      if (incoming && typeof incoming === 'object') {
+        if (incoming.technologyCapex && typeof incoming.technologyCapex === 'object') {
+          setInputs((prev) => {
+            if (JSON.stringify(prev.technologyCapex) === JSON.stringify(incoming.technologyCapex)) {
+              return prev;
+            }
+            return { ...prev, technologyCapex: incoming.technologyCapex };
+          });
+        }
+        if (incoming.stateId || incoming.martinStudy || incoming.loadMW != null || payload?.at) {
+          const study = normalizeMartinStudy(incoming.martinStudy)
+            ?? effectiveMartinStudy(incoming.stateId);
+          applyExploreChartRedraw({
+            at: payload?.at,
+            stateId: incoming.stateId || stateIdForMartinStudy(study),
+            loadMW: incoming.loadMW,
+            martinStudy: study,
+          });
+        }
+      }
     });
-  }, [isIdeumMode]);
+  }, [applyExploreChartRedraw, isIdeumMode]);
 
   const pushExploreSyncToCluster = useCallback(async (inputsOverride) => {
     const source = inputsOverride && typeof inputsOverride === 'object'
@@ -380,19 +438,27 @@ function DataCenterConfiguratorInner({ mode = 'full', onClose, onBack }) {
 
   useEffect(() => {
     if (!isIdeumMode || typeof window === 'undefined') return undefined;
-    const onTierChanged = () => setDataVisWacoTier(effectiveDataVisLoadMwTier());
+    const onTierChanged = (event) => {
+      const tier = normalizeWacoLoadTier(event?.detail?.loadMW);
+      if (tier != null) setDataVisWacoTier(tier);
+    };
+    const onChartRedraw = (event) => {
+      applyExploreChartRedraw(event?.detail);
+    };
     const onDatasetReady = (event) => {
-      const tier = event?.detail?.loadMW ?? effectiveDataVisLoadMwTier();
-      setDataVisWacoTier(tier);
-      void refreshRenewableMwBounds(tier);
+      const tier = normalizeWacoLoadTier(event?.detail?.loadMW);
+      if (tier != null) setDataVisWacoTier(tier);
+      void refreshRenewableMwBounds(tier ?? effectiveDataVisLoadMwTier());
     };
     window.addEventListener(WACO_LOAD_TIER_CHANGED_EVENT, onTierChanged);
     window.addEventListener(WACO_DATASET_READY_EVENT, onDatasetReady);
+    window.addEventListener('dcs:explore-chart-redraw', onChartRedraw);
     return () => {
       window.removeEventListener(WACO_LOAD_TIER_CHANGED_EVENT, onTierChanged);
       window.removeEventListener(WACO_DATASET_READY_EVENT, onDatasetReady);
+      window.removeEventListener('dcs:explore-chart-redraw', onChartRedraw);
     };
-  }, [isIdeumMode, refreshRenewableMwBounds]);
+  }, [applyExploreChartRedraw, isIdeumMode, refreshRenewableMwBounds]);
 
   const handleDataQualityModeChange = useCallback(async (mode) => {
     try {
@@ -1256,13 +1322,16 @@ function DataCenterConfiguratorInner({ mode = 'full', onClose, onBack }) {
           <ConfTradeSpacePanel vizId={ideumTab} inputs={inputs} />
         )}
         {!isWallMode && isIdeumMode && ideumTab === IDEUM_DATA_EXPLORATION_TAB_ID && (
-          <DataVisPanel key={`datavis-${effectiveMartinStudy(inputs?.stateId)}-${dataVisWacoTier}`} showQualityToggle={false} />
+          <DataVisPanel key={`datavis-${effectiveMartinStudy(inputs?.stateId)}-${dataVisWacoTier}-${exploreChartNonce}`} showQualityToggle={false} chartNonce={exploreChartNonce} pinnedStateId={inputs?.stateId} pinnedLoadMW={dataVisWacoTier} />
         )}
         {!isWallMode && isIdeumMode && ideumTab === IDEUM_EXPLORE_DATA_TAB_ID && (
           <DataVisPanel
-            key={`explore-${effectiveMartinStudy(inputs?.stateId)}-${dataVisWacoTier}`}
+            key={`explore-${effectiveMartinStudy(inputs?.stateId)}-${dataVisWacoTier}-${exploreChartNonce}`}
             variant="exploreWall"
             showQualityToggle={false}
+            chartNonce={exploreChartNonce}
+            pinnedStateId={inputs?.stateId}
+            pinnedLoadMW={dataVisWacoTier}
           />
         )}
         {!isIdeumMode && !isWallMode && (

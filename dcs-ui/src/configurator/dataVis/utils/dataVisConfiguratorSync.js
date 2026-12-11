@@ -115,6 +115,7 @@ export function exploreSyncPayloadFromMessage(msg) {
     ranges: msg.ranges,
     inputs: msg.inputs,
     uiMode: msg.uiMode,
+    at: msg.at,
   };
 }
 
@@ -264,7 +265,7 @@ export function applyExploreSyncHandoff(handoff) {
     ranges,
     inputs,
     uiMode,
-    at: Date.now(),
+    at: handoff.at || Date.now(),
   });
   channel.close();
 }

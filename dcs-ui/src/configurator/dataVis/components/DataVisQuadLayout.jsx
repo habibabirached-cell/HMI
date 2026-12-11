@@ -50,6 +50,7 @@ export default function DataVisQuadLayout({
   onTableColumnsCustomizedChange = null,
   sessionUniverseFilters = [],
   capexKey = '',
+  chartNonce = 0,
 }) {
   const stats = columnStats ?? meta.column_stats;
   const { split, setSplit, resetSplit } = useWallBezelSplit(DATAVIS_QUAD_SPLIT_KEY);
@@ -97,7 +98,7 @@ export default function DataVisQuadLayout({
           parcoordsRanges={parcoordsRanges}
           onClearAll={onClearAll}
           capexKey={capexKey}
-          datasetKey={`${meta.martin_study}:${meta.load_mw}`}
+          datasetKey={`${meta.martin_study}:${meta.load_mw}:${chartNonce || 0}`}
         />
       </DataVisQuadPane>
 

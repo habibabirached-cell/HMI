@@ -33,6 +33,7 @@ export default function DataVisExploreWallQuadLayout({
   wallGenerating,
   wallStatusMessage,
   capexKey = '',
+  chartNonce = 0,
 }) {
   const stats = columnStats ?? meta.column_stats;
   const { split, setSplit, resetSplit } = useWallBezelSplit(EXPLORE_WALL_SPLIT_KEY);
@@ -74,7 +75,7 @@ export default function DataVisExploreWallQuadLayout({
           parcoordsRanges={parcoordsRanges}
           onClearAll={onClearAll}
           capexKey={capexKey}
-          datasetKey={`${meta.martin_study}:${meta.load_mw}`}
+          datasetKey={`${meta.martin_study}:${meta.load_mw}:${chartNonce || 0}`}
         />
       </ParallelPane>
     </WallBezelShell>

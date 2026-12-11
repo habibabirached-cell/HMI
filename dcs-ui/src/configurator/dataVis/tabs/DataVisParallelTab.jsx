@@ -232,6 +232,7 @@ export default function DataVisParallelTab({
     if (loadedDatasetKeyRef.current !== datasetKey) {
       loadedDatasetKeyRef.current = datasetKey;
       setPayload(null);
+      setError(null);
     }
     let cancelled = false;
     const martinRowId = Number(highlightMartinRowId);
