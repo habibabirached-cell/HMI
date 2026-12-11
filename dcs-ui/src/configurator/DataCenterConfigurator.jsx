@@ -194,11 +194,12 @@ function DataCenterConfiguratorInner({ mode = 'full', onClose, onBack }) {
   const [dataVisWacoTier, setDataVisWacoTier] = useState(() => (
     mode === 'ideum' ? effectiveDataVisLoadMwTier() : DEFAULT_WACO_LOAD_TIER
   ));
-  // Bumps on every Ideum click (200, 1000, location, filters) so Explore Data
-  // throws away the parallel chart and loads it again, same as the 1000 MW button.
+  // Bumps on city and load-button clicks so Explore Data throws away the parallel
+  // chart and loads it again. Uptime and carbon-free filter moves do not bump this.
   const [exploreChartNonce, setExploreChartNonce] = useState(0);
   const exploreChartNonceRef = useRef(0);
   const applyExploreChartRedraw = useCallback((detail) => {
+    if (!detail?.redrawChart) return;
     const at = detail?.at;
     if (at && at <= exploreChartNonceRef.current) return;
     const tier = normalizeWacoLoadTier(detail?.loadMW);
@@ -225,7 +226,7 @@ function DataCenterConfiguratorInner({ mode = 'full', onClose, onBack }) {
     } else if (tier != null) {
       setDataVisWacoTier(tier);
     }
-    if (at) {
+    if (detail?.redrawChart && at) {
       exploreChartNonceRef.current = at;
       setExploreChartNonce(at);
     }
@@ -362,29 +363,30 @@ function DataCenterConfiguratorInner({ mode = 'full', onClose, onBack }) {
             stateId: incoming.stateId || stateIdForMartinStudy(study),
             loadMW: incoming.loadMW,
             martinStudy: study,
+            redrawChart: Boolean(payload?.redrawChart),
           });
         }
       }
     });
   }, [applyExploreChartRedraw, isIdeumMode]);
 
-  const pushExploreSyncToCluster = useCallback(async (inputsOverride) => {
+  const pushExploreSyncToCluster = useCallback(async (inputsOverride, options) => {
     const source = inputsOverride && typeof inputsOverride === 'object'
       ? { ...inputs, ...inputsOverride }
       : inputs;
     const tiered = inputsWithEffectiveWacoLoadTier(source);
-    publishConfiguratorExploreSync(tiered, uiMode);
+    publishConfiguratorExploreSync(tiered, uiMode, options);
     try {
       const role = await fetchMachineRole().catch(() => null);
       const peerBase = role?.isIdeum ? resolveMaingearPeerPostBase(role) : '';
       // Ideum → Maingear: browser POST direct to Ethernet (same as clean-data). Avoid Ideum
       // backend forward — it often 502s when the server cannot reach Maingear even if the browser can.
       if (peerBase) {
-        const peer = await postConfiguratorExploreSyncToPeer(peerBase, tiered, uiMode);
+        const peer = await postConfiguratorExploreSyncToPeer(peerBase, tiered, uiMode, options);
         logExploreSyncResult('maingear-peer', peer);
         return;
       }
-      const local = await postConfiguratorExploreSync(null, tiered, uiMode);
+      const local = await postConfiguratorExploreSync(null, tiered, uiMode, options);
       logExploreSyncResult('local-backend', local);
     } catch (err) {
       console.warn('[configurator] explore-sync to Maingear failed:', err?.message || err);
@@ -932,7 +934,8 @@ function DataCenterConfiguratorInner({ mode = 'full', onClose, onBack }) {
   const handleExploreData = useCallback(async (inputsOverride) => {
     const currentInputs = inputsOverride?.stateId ? { ...inputs, ...inputsOverride } : inputs;
     const tiered = inputsWithEffectiveWacoLoadTier(currentInputs);
-    publishConfiguratorExploreSync(tiered, uiMode);
+    const redraw = { redrawChart: true };
+    publishConfiguratorExploreSync(tiered, uiMode, redraw);
     // Open the dev tab inside the click, before any await, so the browser allows it.
     const knownRole = machineRoleRef.current;
     if (!knownRole?.isIdeum && (knownRole ? exploreNavigationActionForRole(knownRole) === 'new-tab' : isLocalClusterDev())) {
@@ -957,7 +960,7 @@ function DataCenterConfiguratorInner({ mode = 'full', onClose, onBack }) {
     if (action === 'maingear-remote') {
       try {
         dataExplorationTunnelRef.current?.();
-        await pushExploreSyncToCluster(currentInputs);
+        await pushExploreSyncToCluster(currentInputs, redraw);
         await requestExploreDataOnMaingear(role, tiered, uiMode);
         dataExplorationTunnelRef.current = startIdeumDataExplorationMaingearTunnel(role);
         setStatusMessage('Explore Data opened on Maingear (touch table stays on Inputs).');
@@ -968,7 +971,7 @@ function DataCenterConfiguratorInner({ mode = 'full', onClose, onBack }) {
       return;
     }
     try {
-      await pushExploreSyncToCluster(currentInputs);
+      await pushExploreSyncToCluster(currentInputs, redraw);
     } catch {
       /* explore-sync warnings already logged */
     }

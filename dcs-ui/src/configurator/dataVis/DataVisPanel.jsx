@@ -258,8 +258,8 @@ export default function DataVisPanel({
       reloadSeqRef.current = seq;
       const run = (async () => {
         try {
-          const preloaded = await preloadWacoWithDatasetQuality(tier, null, stateId);
-          if (seq !== reloadSeqRef.current || preloaded == null) return;
+          await preloadWacoWithDatasetQuality(tier, null, stateId);
+          if (seq !== reloadSeqRef.current) return;
           resetExplorationClientState();
           let res = await fetchDataVisMeta(tier, stateId);
           let metaTier = normalizeWacoLoadTier(res?.load_mw);
@@ -493,16 +493,18 @@ export default function DataVisPanel({
         const stateId = payload.inputs.stateId || stateIdForMartinStudy(incomingStudy);
         applyMartinStudyHandoff(payload.inputs);
         applyWacoLoadTierHandoff(payload.inputs);
-        if (payload.at && typeof window !== 'undefined') {
+        if (payload.redrawChart && payload.at && typeof window !== 'undefined') {
           const tier = normalizeWacoLoadTier(payload.inputs.loadMW ?? payload.inputs.wacoLoadMW);
           window.dispatchEvent(new CustomEvent('dcs:explore-chart-redraw', {
-            detail: { at: payload.at, stateId, loadMW: tier, martinStudy: incomingStudy },
+            detail: {
+              at: payload.at,
+              stateId,
+              loadMW: tier,
+              martinStudy: incomingStudy,
+              redrawChart: true,
+            },
           }));
         }
-      } else if (payload.at && typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('dcs:explore-chart-redraw', {
-          detail: { at: payload.at },
-        }));
       }
       if (isExploreWall) {
         applyConfiguratorExploreSync(payload);

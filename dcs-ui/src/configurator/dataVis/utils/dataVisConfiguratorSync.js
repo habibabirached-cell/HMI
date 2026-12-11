@@ -116,6 +116,7 @@ export function exploreSyncPayloadFromMessage(msg) {
     inputs: msg.inputs,
     uiMode: msg.uiMode,
     at: msg.at,
+    redrawChart: Boolean(msg.redrawChart),
   };
 }
 
@@ -183,13 +184,20 @@ export function readPersistedConfiguratorInputs() {
 }
 
 /** Configurator Inputs → Explore Data / Data Exploration (ranges + full inputs for Martin). */
-export function publishConfiguratorExploreSync(inputs, uiMode) {
+export function publishConfiguratorExploreSync(inputs, uiMode, options) {
   const ranges = configuratorInputsToDataVisRanges(inputs);
   const cleanInputs = sanitizeConfiguratorInputsForDataVis(inputs);
   persistConfiguratorRangesForDataVis(ranges);
   persistConfiguratorInputsForDataVis(cleanInputs, uiMode);
   const at = Date.now();
-  const handoff = { ranges, inputs: cleanInputs, uiMode, at };
+  const redrawChart = Boolean(options?.redrawChart);
+  const handoff = {
+    ranges,
+    inputs: cleanInputs,
+    uiMode,
+    at,
+    ...(redrawChart ? { redrawChart: true } : {}),
+  };
   try {
     window.localStorage.setItem(EXPLORE_SYNC_HANDOFF_STORAGE_KEY, JSON.stringify(handoff));
   } catch {
@@ -200,7 +208,13 @@ export function publishConfiguratorExploreSync(inputs, uiMode) {
     channel.postMessage({ type: 'configurator_explore_sync', ...handoff });
     channel.close();
   }
-  return { ranges, inputs: cleanInputs, uiMode, at };
+  return {
+    ranges,
+    inputs: cleanInputs,
+    uiMode,
+    at,
+    ...(redrawChart ? { redrawChart: true } : {}),
+  };
 }
 
 export function stashExploreSyncHandoffForNewTab(inputs, uiMode) {
@@ -266,6 +280,7 @@ export function applyExploreSyncHandoff(handoff) {
     inputs,
     uiMode,
     at: handoff.at || Date.now(),
+    ...(handoff.redrawChart ? { redrawChart: true } : {}),
   });
   channel.close();
 }
@@ -300,6 +315,7 @@ export function subscribeConfiguratorExploreSync(onSync) {
         inputs: msg.inputs,
         uiMode: msg.uiMode,
         at: msg.at,
+        redrawChart: Boolean(msg.redrawChart),
       });
     }
   };

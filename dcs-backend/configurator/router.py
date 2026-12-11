@@ -476,6 +476,7 @@ async def configurator_cluster_explore_sync(body: dict):
         "ranges": ranges,
         "source": (body.get("source") or "ideum").strip(),
         "at": body.get("at"),
+        "redrawChart": bool(body.get("redrawChart")),
     }
 
     remember_explore_data_sync(message)
@@ -498,6 +499,7 @@ async def configurator_cluster_explore_sync(body: dict):
                     "ranges": ranges,
                     "source": message["source"],
                     "at": message.get("at"),
+                    "redrawChart": message.get("redrawChart"),
                 },
             )
         except HTTPException as exc:

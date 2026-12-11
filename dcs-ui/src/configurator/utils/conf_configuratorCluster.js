@@ -142,7 +142,7 @@ export function connectConfiguratorClusterUpdates(onSession) {
   });
 }
 
-function exploreSyncBody(inputs, uiMode) {
+function exploreSyncBody(inputs, uiMode, options) {
   const inputsForSync = sanitizeConfiguratorInputsForDataVis(
     inputsWithEffectiveWacoLoadTier(inputs),
   );
@@ -153,14 +153,15 @@ function exploreSyncBody(inputs, uiMode) {
     source: 'ideum',
     at: Date.now(),
     wacoLoadMW: effectiveDataVisLoadMwTier(),
+    ...(options?.redrawChart ? { redrawChart: true } : {}),
   };
 }
 
-async function postExploreSyncToUrl(url, inputs, uiMode) {
+async function postExploreSyncToUrl(url, inputs, uiMode, options) {
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(exploreSyncBody(inputs, uiMode)),
+    body: JSON.stringify(exploreSyncBody(inputs, uiMode, options)),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -170,21 +171,21 @@ async function postExploreSyncToUrl(url, inputs, uiMode) {
 }
 
 /** Same-origin (Ideum backend may forward to peer). */
-export async function postConfiguratorExploreSync(_maingearBackendUrl, inputs, uiMode) {
+export async function postConfiguratorExploreSync(_maingearBackendUrl, inputs, uiMode, options) {
   const base = (API_BASE_URL || '').replace(/\/$/, '');
   const url = base
     ? `${base}/api/configurator/cluster/explore-sync`
     : '/api/configurator/cluster/explore-sync';
-  return postExploreSyncToUrl(url, inputs, uiMode);
+  return postExploreSyncToUrl(url, inputs, uiMode, options);
 }
 
 /** Direct Ethernet POST to Maingear (mirrors clean-data dataset-mode peer call). */
-export async function postConfiguratorExploreSyncToPeer(peerBackendUrl, inputs, uiMode) {
+export async function postConfiguratorExploreSyncToPeer(peerBackendUrl, inputs, uiMode, options) {
   const base = (peerBackendUrl || '').replace(/\/$/, '');
   if (!base) {
     throw new Error('Maingear peerBackendUrl is not configured');
   }
-  return postExploreSyncToUrl(`${base}/api/configurator/cluster/explore-sync`, inputs, uiMode);
+  return postExploreSyncToUrl(`${base}/api/configurator/cluster/explore-sync`, inputs, uiMode, options);
 }
 
 export function logExploreSyncResult(label, data) {
